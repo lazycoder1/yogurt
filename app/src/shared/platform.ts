@@ -57,7 +57,8 @@ export const micListHelper = (platform: string): HelperKind => (platform === 'da
 /** The permissions this computer has: no calendar or names from calls means those are never asked for */
 export function supportedKinds(c: Capabilities): PermissionKind[] {
   // a calendar link is no permission: it lives in Settings' calendars and the first run's calendar screen
-  return PERMISSION_KINDS.filter((k) => (k !== 'calendar' || (c.calendar && !c.calendarLink)) && (k !== 'accessibility' || c.callNames))
+  // Screen Recording only asks on a Mac; elsewhere the freeze needs nothing, so there is no row for it
+  return PERMISSION_KINDS.filter((k) => (k !== 'calendar' || (c.calendar && !c.calendarLink)) && (k !== 'accessibility' || c.callNames) && (k !== 'screen' || c.permissionPrompts))
 }
 
 /** keys a Mac shortcut means something else on Windows and Linux (⌃⌘ is no pair there; full screen is F11) */

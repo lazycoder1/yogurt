@@ -2,7 +2,13 @@ import { AUDIO_SPEAKER } from '../../shared/audioUpload'
 import { isMine, micVoice } from '../../shared/micVoice'
 import { spokenLanguageName, type Spoken } from '../../shared/spoken'
 import type { ContextChip } from '../../shared/askContext'
-import { toMarkdownFile } from '../../shared/exportNotes'
+import { toMarkdownFile, transcriptDoc } from '../../shared/exportNotes'
+import { t } from '../../shared/i18n'
+import { docToMd } from '../../shared/markdown'
+import { clock as fileClock } from '../../shared/transcript'
+import type { ScreenCapture } from '../../shared/teardown'
+import { readFile, stat } from 'node:fs/promises'
+import { basename, join } from 'node:path'
 import type { LibrarySource, StartResult } from '../../shared/types'
 import type { CalEvent, CalendarStatus } from '../calendar'
 import type { Meeting, Person, Store } from '../store'
@@ -65,12 +71,18 @@ export type McpDeps = {
   /** a finished meeting's audio files (none while it records) */
   audio: (id: string) => Promise<Array<{ track: Track; path: string }>>
   app: McpApp
+  /** Teardown: the folder a meeting's saved screen captures are in, on this computer */
+  capturesDir: (meetingId: string) => string
+  /** a PNG made at most maxEdge pixels on its longer side, as PNG or JPEG (the app uses Electron's nativeImage); null when it can't be read. Left out, big captures are refused */
+  shrinkImage?: (png: Uint8Array, maxEdge: number, as: 'png' | 'jpeg') => { data: Uint8Array; width: number; height: number } | null
   /** the computer, for the words other apps' models read (a Mac when left out) */
   platform?: string
   /** main.log, which goes in public issues: ids and outcomes only, never names or words */
   log?: (line: string) => void
 }
 export type Mcp = { handle(msg: unknown): Promise<object | null> }
+/** what a tool gives back: words, or (get_capture_image) words and a picture */
+export type Content = { type: 'text'; text: string } | { type: 'image'; data: string; mimeType: string }
 export type Tool = { name: string; description: string; inputSchema: object; annotations: object }
 
 /** newest first: the app asked for one of these, it gets that one; otherwise the newest */
@@ -89,8 +101,8 @@ const readTools = (platform: string): Tool[] => [
     inputSchema: { type: 'object', properties: { query: { type: 'string' }, folder: inFolder, person, limit: { type: 'number', description: 'Most to return (default 20, at most 100)' }, before: { type: 'string', description: 'Only meetings that started before this ISO time, to page back' } } } },
   { name: 'get_meeting', description: "One meeting: its details, its attendees with their emails, the calendar event it is linked to (calendar_event: title, start, end, calendar; null when none), the folder Yogurt suggests for it (suggested_folder, null when none), the notes the person typed (myNotes) and Yogurt's written summary (Markdown).",
     inputSchema: { type: 'object', properties: { id: idArg }, required: ['id'] } },
-  { name: 'get_transcript', description: 'What was said in a meeting, line by line with who said it. format "text" (default): "[mm:ss] Name: words" lines. format "lines": JSON with start_ms, end_ms, speaker, is_me and text. "Them" is the other side of the call when the call app gave no name.',
-    inputSchema: { type: 'object', properties: { id: idArg, format: { type: 'string', enum: ['text', 'lines'] } }, required: ['id'] } },
+  { name: 'get_transcript', description: 'What was said in a meeting, line by line with who said it, with the screen captures the person marked up during it in their place. format "text" (default): "[mm:ss] Name: words" lines, and a capture as "[mm:ss] [Screen capture #12: \"words typed on it\" · \"more words\"]". format "lines": JSON with start_ms, end_ms, speaker, is_me and text; a capture is an entry with type "capture", capture_id, at_ms, notes, width and height. "Them" is the other side of the call when the call app gave no name. get_captures gives the captures\' image files. captures false leaves them out.',
+    inputSchema: { type: 'object', properties: { id: idArg, format: { type: 'string', enum: ['text', 'lines'] }, captures: { type: 'boolean', description: 'Include screen captures (default true)' } }, required: ['id'] } },
   { name: 'live_transcript', description: 'What is being said in the meeting Yogurt is recording right now, so you can follow it and answer questions about it while it happens: the meeting (no id needed) and its lines so far. Pass since_ms (next_since_ms from the last call) to get only the lines said since. Lines come in a few seconds after they are said, and only when Yogurt transcribes live.',
     inputSchema: { type: 'object', properties: { since_ms: { type: 'number', description: 'next_since_ms from the last call: only lines that end after it' } } } },
   { name: 'search', description: 'Finds words across every meeting (titles, transcripts, notes): meeting id, title, start and a snippet with the matched words in **bold**. Optional person keeps only meetings with them.',
@@ -107,13 +119,21 @@ const readTools = (platform: string): Tool[] => [
     inputSchema: { type: 'object', properties: {} } },
   { name: 'get_settings', description: "Yogurt's settings that shape notes: the person's name, the interface language, the language spoken in meetings, the language summaries are written in, custom words spelled right in transcripts, when transcription and summaries run, whether recording stops when a call ends, and whether audio is kept.",
     inputSchema: { type: 'object', properties: {} } },
-  { name: 'export_meeting', description: "A meeting as one Markdown document, exactly as Yogurt's Export Markdown saves it: title, date, people, the notes, and the transcript. side \"summary\" (default) uses Yogurt's summary, \"my_notes\" the person's own notes.",
+  { name: 'export_meeting', description: "A meeting as one Markdown document, as Yogurt's Export Markdown saves it: title, date, people, the notes, and the transcript. Screen captures the person marked up are in the transcript where they were taken, each with the words typed on it and its image file's path (Export Markdown in the app leaves them out). side \"summary\" (default) uses Yogurt's summary, \"my_notes\" the person's own notes.",
     inputSchema: { type: 'object', properties: { id: idArg, side: { type: 'string', enum: ['summary', 'my_notes'] } }, required: ['id'] } },
   { name: 'get_audio', description: platform === 'darwin'
     ? "A meeting's recording as files on this Mac: one per side (track me: the person's microphone; them: the other side of the call), AAC in .m4a. Gives paths, which apps on this Mac can open."
     : "A meeting's recording as files on this computer: one per side (track me: the person's microphone; them: the other side of the call), Ogg Opus in .ogg (AAC in .m4a for a meeting recorded on a Mac). Gives paths, which apps on this computer can open.",
     inputSchema: { type: 'object', properties: { id: idArg }, required: ['id'] } },
+  { name: 'get_captures', description: `The screen captures the person took during a meeting (Teardown: they froze the screen, drew and typed on it to point things out), in time order: capture_id, at (mm:ss into the meeting) and at_ms, notes (the words typed on it, top to bottom), width and height in pixels, and path, the PNG file on this ${platform === 'darwin' ? 'Mac' : 'computer'}. Open the path to look at one; get_capture_image gives one as an image instead.`,
+    inputSchema: { type: 'object', properties: { id: idArg }, required: ['id'] } },
+  { name: 'get_capture_image', description: `One screen capture as an image, for an app that can't open files on this ${platform === 'darwin' ? 'Mac' : 'computer'}: made at most ${CAPTURE_EDGE} pixels on its longer side, a PNG or, when that is too big to send, a JPEG (the file at its path is the full-size PNG).`,
+    inputSchema: { type: 'object', properties: { capture_id: { type: 'number', description: 'The capture, from get_captures or get_transcript' } }, required: ['capture_id'] } },
 ].map((t) => ({ ...t, annotations: readOnly }))
+/** get_capture_image: a long side of 1568 is what Claude's models scale any image down to, so a bigger one only costs more */
+export const CAPTURE_EDGE = 1568
+/** and the image it sends at most: 5 MB once in base64, the most an image may be for Claude */
+export const CAPTURE_BYTES = 3_750_000
 export const mcpTools = (platform: string): Tool[] => [...readTools(platform), ...changeTools, ...importTools]
 export const MCP_TOOLS = mcpTools('darwin')
 /** the tools that change something: only with "Let AI apps make changes" on */
@@ -125,6 +145,20 @@ const limitOf = (v: unknown, def = 20, max = 100) => (typeof v === 'number' && v
 const text = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : undefined)
 /** only ids go in the log: a meeting's or folder's id is a UUID, a name is not */
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+/** spoken lines and screen captures in time order: a capture comes after every line that started by its moment */
+export function interleave<L extends { startMs: number }>(lines: L[], caps: ScreenCapture[]): Array<{ line: L } | { capture: ScreenCapture }> {
+  const out: Array<{ line: L } | { capture: ScreenCapture }> = []
+  let i = 0
+  for (const line of lines) {
+    while (i < caps.length && caps[i].atMs < line.startMs) out.push({ capture: caps[i++] })
+    out.push({ line })
+  }
+  while (i < caps.length) out.push({ capture: caps[i++] })
+  return out
+}
+/** a capture in get_transcript's text: its time, id and the words typed on it, each quoted (JSON-escaped) so none can pass for speech */
+export const captureLine = (c: ScreenCapture) => `[${clock(c.atMs)}] [Screen capture #${c.id}${c.notes.length ? `: ${c.notes.map((n) => JSON.stringify(n)).join(' · ')}` : ''}]`
 
 /** what the change and import tools share with the reading ones */
 export type Ctx = {
@@ -195,7 +229,11 @@ export function createMcp(d: McpDeps): Mcp {
   /** a person narrows search the way search's people chips do (all their meetings, newest first, before the limit) */
   const searchIn = (q: string, limit: number, folder?: string, p?: Person) => (p ? d.store.search(q, Infinity, folder, { people: [p] }) : d.store.search(q, limit, folder))
 
-  const tools: Record<string, (a: Args) => Promise<string>> = {
+  /** a meeting's captures (none for a meeting in the Trash: meetingOf refuses those first) */
+  const captureFile = (c: ScreenCapture) => join(d.capturesDir(c.meetingId), basename(c.file))
+  const capturesOf = (m: Meeting) => d.store.captures(m.id)
+
+  const tools: Record<string, (a: Args) => Promise<string | Content[]>> = {
     async list_folders() {
       return JSON.stringify(d.store.folders().map((f) => ({ id: f.id, name: f.name, meetings: f.count })), null, 2)
     },
@@ -221,8 +259,13 @@ export function createMcp(d: McpDeps): Mcp {
     async get_transcript(a) {
       const m = meetingOf(a.id)
       const lines = d.store.segments(m.id)
-      if (a.format === 'lines') return JSON.stringify(lines.map((s) => ({ start_ms: s.startMs, end_ms: s.endMs, speaker: who(s.speaker, s.track), is_me: isMine(s), text: s.text })), null, 2)
-      return lines.map((s) => `[${clock(s.startMs)}] ${who(s.speaker, s.track)}: ${s.text}`).join('\n') || 'Nothing was transcribed in this meeting.'
+      const all = interleave(lines, a.captures === false ? [] : capturesOf(m))
+      if (a.format === 'lines') {
+        return JSON.stringify(all.map((x) => ('line' in x
+          ? { start_ms: x.line.startMs, end_ms: x.line.endMs, speaker: who(x.line.speaker, x.line.track), is_me: isMine(x.line), text: x.line.text }
+          : { type: 'capture', capture_id: x.capture.id, at_ms: x.capture.atMs, notes: x.capture.notes, width: x.capture.width, height: x.capture.height })), null, 2)
+      }
+      return all.map((x) => ('line' in x ? `[${clock(x.line.startMs)}] ${who(x.line.speaker, x.line.track)}: ${x.line.text}` : captureLine(x.capture))).join('\n') || 'Nothing was transcribed in this meeting.'
     },
     async live_transcript(a) {
       const m = d.app.recording()
@@ -282,13 +325,64 @@ export function createMcp(d: McpDeps): Mcp {
       const m = meetingOf(a.id)
       const n = d.store.notes(m.id)
       const side = oneOf(a, 'side', ['summary', 'my_notes'] as const) ?? 'summary'
-      return toMarkdownFile(m, side === 'summary' && n.enhanced != null ? n.enhanced : n.mine, d.store.segments(m.id))
+      const notes = side === 'summary' && n.enhanced != null ? n.enhanced : n.mine
+      const segments = d.store.segments(m.id), caps = capturesOf(m)
+      // without captures it is exactly Export Markdown's file; the app's own export is left as it is
+      if (!caps.length) return toMarkdownFile(m, notes, segments)
+      const parts: string[] = []
+      let said: typeof segments = []
+      const flush = () => { if (said.length) parts.push(docToMd(transcriptDoc(said, { gap: true }))); said = [] }
+      for (const x of interleave(segments, caps)) {
+        if ('line' in x) { said.push(x.line); continue }
+        flush()
+        const c = x.capture
+        // the file's own way of writing a time, as its speakers have it
+        parts.push([`**Screen capture #${c.id}** (${fileClock(c.atMs)})`, ...c.notes.map((w) => `> ${w.replace(/\s*\n\s*/g, ' ')}`),
+          `![Screen capture #${c.id} at ${fileClock(c.atMs)}](<${captureFile(c)}>)`].join('\n\n'))
+      }
+      flush()
+      return `${toMarkdownFile(m, notes, []).trimEnd()}\n\n## ${t('Transcript')}\n\n${parts.join('\n\n')}\n`
     },
     async get_audio(a) {
       const m = meetingOf(a.id)
       if (m.state === 'recording') throw new Refusal('This meeting is still being recorded. Its audio is ready once it stops.')
       const files = (await d.audio(m.id)).map((f) => ({ track: f.track, who: f.track === 'me' ? `${d.me() || 'The person'} (the microphone)` : 'the other side of the call', path: f.path }))
       return JSON.stringify({ files }, null, 2)
+    },
+    async get_captures(a) {
+      const m = meetingOf(a.id)
+      const caps = await Promise.all(capturesOf(m).map(async (c) => {
+        const path = captureFile(c)
+        const there = await stat(path).then((s) => s.isFile(), () => false)
+        return { capture_id: c.id, at: clock(c.atMs), at_ms: c.atMs, notes: c.notes, width: c.width, height: c.height, path, ...(there ? {} : { missing: true }) }
+      }))
+      return JSON.stringify({ meeting_id: m.id, title: m.title, captures: caps,
+        ...(caps.length ? {} : { note: 'No screen captures were taken in this meeting.' }) }, null, 2)
+    },
+    async get_capture_image(a) {
+      const id = a.capture_id
+      const c = typeof id === 'number' && Number.isSafeInteger(id) ? d.store.capture(id) : undefined
+      if (!c) throw new Refusal(`No screen capture ${JSON.stringify(id ?? null)}. get_captures gives a meeting's capture ids.`)
+      meetingOf(c.meetingId)
+      const path = captureFile(c)
+      const original = await readFile(path).catch(() => null)
+      if (!original) throw new Refusal(`Screen capture #${c.id}'s image file is missing (${path}).`)
+      let sent = { data: original as Uint8Array, width: c.width, height: c.height }, mimeType = 'image/png'
+      // too wide or too heavy: made smaller as a PNG, and as a JPEG when even that is too heavy (a photo, a video frame)
+      if (Math.max(c.width, c.height) > CAPTURE_EDGE || original.length > CAPTURE_BYTES) {
+        const small = d.shrinkImage?.(original, CAPTURE_EDGE, 'png')
+        if (!small) throw new Refusal(`Screen capture #${c.id} is too big to send as an image. Its file is at ${path}.`)
+        sent = small
+        if (sent.data.length > CAPTURE_BYTES) {
+          const jpeg = d.shrinkImage?.(original, CAPTURE_EDGE, 'jpeg')
+          if (jpeg) { sent = jpeg; mimeType = 'image/jpeg' }
+        }
+      }
+      if (sent.data.length > CAPTURE_BYTES) throw new Refusal(`Screen capture #${c.id} is still over ${Math.round(CAPTURE_BYTES / 1e5) / 10} MB made ${CAPTURE_EDGE} pixels wide, too big to send as an image. Its file is at ${path}.`)
+      const { width, height } = sent
+      const about = { capture_id: c.id, meeting_id: c.meetingId, at: clock(c.atMs), at_ms: c.atMs, notes: c.notes, width, height,
+        ...(width !== c.width || height !== c.height ? { original_width: c.width, original_height: c.height } : {}), path }
+      return [{ type: 'text', text: JSON.stringify(about, null, 2) }, { type: 'image', data: Buffer.from(sent.data).toString('base64'), mimeType }]
     },
   }
   const ctx: Ctx = { d, meetingOf, folderOf, summary, log }
@@ -316,6 +410,7 @@ export function createMcp(d: McpDeps): Mcp {
           capabilities: { tools: {} },
           serverInfo: { name: 'yogurt', title: 'Yogurt', version: d.version },
           instructions: `Yogurt holds the person's meeting notes, transcripts and recordings on this ${mac ? 'Mac' : 'computer'}. Use list_meetings or search to find a meeting, then get_meeting, get_transcript or get_audio. During a meeting, live_transcript follows what is being said.`
+            + ' The person can also freeze the screen during a meeting and draw and type on it to point things out: get_transcript shows these screen captures in their place with the words typed on them, and get_captures gives each one\'s image file to look at.'
             + " With changes allowed in Yogurt's Settings, it can also file and edit meetings, take notes of a call, write a meeting's summary or the person's notes (set_summary, set_my_notes), and bring in meetings from other notes apps (create_meeting).",
         })
       }
@@ -335,7 +430,7 @@ export function createMcp(d: McpDeps): Mcp {
         try {
           const body = await tool(a)
           if (change) logged(name, a, 'ok')
-          return said(msgId, body)
+          return typeof body === 'string' ? said(msgId, body) : ok(msgId, { content: body })
         } catch (e) {
           if (e instanceof Refusal) { if (change) logged(name, a, 'refused'); return said(msgId, e.message, true) }
           console.error(`mcp: ${name} failed`, e)

@@ -383,7 +383,7 @@ export function Settings({ revision = 0, indexing = false, focus, shortcuts }: {
                 className="settings-name-field" />
             </div>
           </LoadingContent></div>
-          {permissions(['mic', 'systemAudio', 'accessibility'])}
+          {permissions(['mic', 'systemAudio', 'accessibility', 'screen'])}
           <h2 className="settings-section-heading">{t('Language')}</h2>
           <div data-testid="settings-language" className="settings-group">
             <SummaryLanguage />

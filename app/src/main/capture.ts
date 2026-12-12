@@ -270,7 +270,7 @@ export const onCaptureStart = (fn: (c: Capture, meetingId: string) => void) => {
  * final" promise, made when it starts so a hook that runs before ours on Stop still waits for the recorder
  */
 type MicSource = 'note' | 'widget' | 'shortcut' | 'restore'
-let session: { id: string; dir: string; parts: number; paused: boolean; startedAt: number; micState: MicState; requestMic(muted: boolean, source: MicSource): boolean; pendingMic?: { id: number; muted: boolean; started: number; timer: NodeJS.Timeout }; restart?: () => void; join: (dir: string) => Promise<void>; settled: Promise<void>; settle: () => void } | null = null
+let session: { id: string; dir: string; parts: number; paused: boolean; startedAt: number; micState: MicState; requestMic(muted: boolean, source: MicSource): boolean; /** Teardown: each track's last pcm frame end, in meeting ms, and when it arrived */ heard?: Partial<Record<Track, { ms: number; at: number }>>; pendingMic?: { id: number; muted: boolean; started: number; timer: NodeJS.Timeout }; restart?: () => void; join: (dir: string) => Promise<void>; settled: Promise<void>; settle: () => void } | null = null
 function endMicRequest(s: NonNullable<typeof session>, outcome: 'confirmed' | 'failed', detail: string) {
   const pending = s.pendingMic
   if (!pending) return
@@ -284,6 +284,22 @@ export function setMicMuted(id: string, muted: boolean, source: Exclude<MicSourc
   return false
 }
 export const recordingPaused = (id: string): boolean => session?.id === id && session.paused
+/**
+ * Teardown: meeting time right now, on the clock transcript lines use. Segment times are the helper's pcm ms: its
+ * --start-ms plus time since the helper process started, with pauses and device gaps kept as silence (yogurt-audio
+ * main.swift, fakeCapture.ts). So the last pcm frame heard, carried forward by the wall clock, is that clock now;
+ * Date.now() - startedAt runs ahead of it by the helper's start-up time, and is only used before the first frame.
+ */
+export const recordingElapsedMs = (id: string): number | undefined => {
+  if (session?.id !== id) return endedAtMs.get(id)
+  return elapsedOf(session)
+}
+const elapsedOf = (s: NonNullable<typeof session>): number => {
+  const now = Date.now(), heard = Object.values(s.heard ?? {}).map(h => h.ms + (now - h.at))
+  return Math.max(0, Math.round(heard.length ? Math.max(...heard) : now - s.startedAt))
+}
+/** Teardown: where meeting time stood when each recording of this run ended (a capture saved after Stop goes there) */
+const endedAtMs = new Map<string, number>()
 export const recordingMicState = (id: string): MicState | undefined => session?.id === id ? session.micState : undefined
 /** Pause the current helper without ending its files, transcript session or meeting. */
 export function setRecordingPaused(id: string, paused: boolean): boolean {
@@ -309,6 +325,7 @@ function finish(): Promise<void> {
   const s = session, c = active
   active = null; session = null
   if (!s) return Promise.resolve()
+  endedAtMs.set(s.id, elapsedOf(s))
   endMicRequest(s, 'failed', 'reason=recording-stopped')
   inFlight.add(s.settled)
   void (async () => {
@@ -442,6 +459,11 @@ export function hookCapture(p: {
     const levels = createLevelLog()
     const attach = (c: Capture, restoreOff = false) => {
       active = c
+      c.on('pcm', (track: Track, ms: number, samples: Float32Array) => {
+        if (active !== c || session !== s) return
+        // each side's latest frame; a muted or paused side stops sending, and its last frame then reads behind the other's
+        s.heard = { ...s.heard, [track]: { ms: ms + samples.length / 16, at: Date.now() } }
+      })
       c.on('mic-muted', ack => {
         if (active !== c || session !== s || ack.id !== s.pendingMic?.id) {
           console.info(`MIC stale reply meeting=${m.id} request=${ack.id} muted=${ack.muted} boundaryMs=${ack.ms}`)

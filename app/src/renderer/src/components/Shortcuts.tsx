@@ -3,12 +3,17 @@ import { Search, X } from './Icons'
 import { t } from '../../../shared/i18n'
 import { Modal, ModalClose } from './Modal'
 import { keys, onMac } from '../keys'
+import { shortcutLabel } from '../../../shared/dictation'
+import { TEARDOWN_SHORTCUTS } from '../../../shared/teardownShortcuts'
 
 export const appShortcuts = () => [
   [t('Meetings'), '⌘1'], [t('Ask'), '⌘2'], [t('Trash'), '⌘3'],
   [t('Search and commands'), '⌘K'], [t('Show or hide Ask Yogurt'), '⌘J'], [t('Settings'), '⌘,'],
   [t('Back'), '⌘['], [t('Forward'), '⌘]'], [t('Copy notes'), '⇧⌘C'], [t('Keyboard shortcuts'), '⌘/'],
 ].map(([label, mac]) => [label, keys(mac)] as const)
+
+/** Screen freeze (Teardown): the key that freezes the screen during a recording, then the overlay's own keys, from the one list the overlay keeps */
+export const freezeShortcuts = () => TEARDOWN_SHORTCUTS.map(s => [t(s.label), s.keys.map(k => (s.global ? shortcutLabel(k, onMac()) : keys(k))).join(' / ')] as const)
 
 const pc = (rows: readonly (readonly [string, string])[]) => rows.map(([label, mac]) => [label, keys(mac)] as const)
 
@@ -19,6 +24,7 @@ export function Shortcuts({ onClose }: { onClose(): void }) {
     [t('Folders'), pc([[t('New note'), '⌘N']])],
     [t('Search and commands'), [[t('Navigate'), '↑ ↓'], [t('Select'), '↵'], [t('Close'), 'esc']]],
     [t('Transcript'), [[t('Navigate'), '↑ ↓ ↖ ↘'], [t('Play'), '↵ / ␣']]],
+    [t('In screen freeze mode'), freezeShortcuts()],
     [t('Edit'), pc([[t('Undo'), '⌘Z'], [t('Redo'), '⇧⌘Z'], [t('Cut'), '⌘X'], [t('Copy'), '⌘C'], [t('Paste'), '⌘V'], [t('Paste and Match Style'), '⌥⇧⌘V'], [t('Select All'), '⌘A'], [t('Bold'), '⌘B'], [t('Italic'), '⌘I'], [t('Text formatting'), '⌥F10']])],
     // Hide is the Mac's own
     [t('Window'), pc([[t('Close Window'), '⌘W'], [t('Minimize'), '⌘M'], ...(onMac() ? [[t('Hide {app}', { app: 'Yogurt' }), '⌘H'], [t('Hide Others'), '⌥⌘H']] as const : []), [t('Quit {app}', { app: 'Yogurt' }), '⌘Q']])],

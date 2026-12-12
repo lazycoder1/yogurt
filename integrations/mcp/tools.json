@@ -4,7 +4,7 @@
     "2025-03-26",
     "2024-11-05"
   ],
-  "instructions": "Yogurt holds the person's meeting notes, transcripts and recordings on this computer. Use list_meetings or search to find a meeting, then get_meeting, get_transcript or get_audio. During a meeting, live_transcript follows what is being said. With changes allowed in Yogurt's Settings, it can also file and edit meetings, take notes of a call, write a meeting's summary or the person's notes (set_summary, set_my_notes), and bring in meetings from other notes apps (create_meeting).",
+  "instructions": "Yogurt holds the person's meeting notes, transcripts and recordings on this computer. Use list_meetings or search to find a meeting, then get_meeting, get_transcript or get_audio. During a meeting, live_transcript follows what is being said. The person can also freeze the screen during a meeting and draw and type on it to point things out: get_transcript shows these screen captures in their place with the words typed on them, and get_captures gives each one's image file to look at. With changes allowed in Yogurt's Settings, it can also file and edit meetings, take notes of a call, write a meeting's summary or the person's notes (set_summary, set_my_notes), and bring in meetings from other notes apps (create_meeting).",
   "tools": [
     {
       "name": "list_folders",
@@ -75,7 +75,7 @@
     },
     {
       "name": "get_transcript",
-      "description": "What was said in a meeting, line by line with who said it. format \"text\" (default): \"[mm:ss] Name: words\" lines. format \"lines\": JSON with start_ms, end_ms, speaker, is_me and text. \"Them\" is the other side of the call when the call app gave no name.",
+      "description": "What was said in a meeting, line by line with who said it, with the screen captures the person marked up during it in their place. format \"text\" (default): \"[mm:ss] Name: words\" lines, and a capture as \"[mm:ss] [Screen capture #12: \"words typed on it\" · \"more words\"]\". format \"lines\": JSON with start_ms, end_ms, speaker, is_me and text; a capture is an entry with type \"capture\", capture_id, at_ms, notes, width and height. \"Them\" is the other side of the call when the call app gave no name. get_captures gives the captures' image files. captures false leaves them out.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -89,6 +89,10 @@
               "text",
               "lines"
             ]
+          },
+          "captures": {
+            "type": "boolean",
+            "description": "Include screen captures (default true)"
           }
         },
         "required": [
@@ -262,7 +266,7 @@
     },
     {
       "name": "export_meeting",
-      "description": "A meeting as one Markdown document, exactly as Yogurt's Export Markdown saves it: title, date, people, the notes, and the transcript. side \"summary\" (default) uses Yogurt's summary, \"my_notes\" the person's own notes.",
+      "description": "A meeting as one Markdown document, as Yogurt's Export Markdown saves it: title, date, people, the notes, and the transcript. Screen captures the person marked up are in the transcript where they were taken, each with the words typed on it and its image file's path (Export Markdown in the app leaves them out). side \"summary\" (default) uses Yogurt's summary, \"my_notes\" the person's own notes.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -301,6 +305,48 @@
         },
         "required": [
           "id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "get_captures",
+      "description": "The screen captures the person took during a meeting (Teardown: they froze the screen, drew and typed on it to point things out), in time order: capture_id, at (mm:ss into the meeting) and at_ms, notes (the words typed on it, top to bottom), width and height in pixels, and path, the PNG file on this computer. Open the path to look at one; get_capture_image gives one as an image instead.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The meeting id, from list_meetings or search"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "get_capture_image",
+      "description": "One screen capture as an image, for an app that can't open files on this computer: made at most 1568 pixels on its longer side, a PNG or, when that is too big to send, a JPEG (the file at its path is the full-size PNG).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "capture_id": {
+            "type": "number",
+            "description": "The capture, from get_captures or get_transcript"
+          }
+        },
+        "required": [
+          "capture_id"
         ]
       },
       "annotations": {

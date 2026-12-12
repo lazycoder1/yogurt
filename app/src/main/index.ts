@@ -48,8 +48,9 @@ import { readSysInfo, toHardware, type GpuProbe } from './hardware'
 import { downloadDeps } from './downloader'
 import { proxyAwareFetch, proxySwitches } from './proxyFetch'
 import { wavOf } from './fakeCapture'
-import { askFakeNotifications, chatMeetings, fakeAccess, fakeDownloadDeps, fakeHardware, fakeHelper, fakeNow, installFakeHooks, manyMeetings, messyMeeting, mediaCalls, waitForFakeAudioMetadata } from './fake'
-import { createPermissions } from './permissions'
+import { askFakeNotifications, chatMeetings, fakeAccess, fakeScreen, fakeDownloadDeps, fakeHardware, fakeHelper, fakeNow, installFakeHooks, manyMeetings, messyMeeting, mediaCalls, waitForFakeAudioMetadata } from './fake'
+import { createPermissions, screenForFreeze } from './permissions'
+import { askMacScreen, macScreenStatus } from './screenPermission'
 import { hookPreferences, onboardingShowing } from './preferences'
 import { BOOT } from '../shared/onboarding'
 import { loginItemOn, openedAtLogin, setLoginItem, syncLoginItem } from './loginItem'
@@ -84,6 +85,8 @@ import { setJargon, setOwnerName } from './vocab'
 import { cleanJargon } from '../shared/jargon'
 import { hookDictation } from './dictation'
 import { hookMicShortcut } from './micShortcut'
+import { hookTeardown } from './teardown'
+import { CAPTURE_SCHEME } from '../shared/teardown'
 import { hookRecordingShortcut } from './recordingShortcut'
 import { hookOpenShortcut } from './openShortcut'
 import { createKeepAwake } from './keepAwake'
@@ -133,7 +136,8 @@ import { copyFile, mkdir, rename } from 'node:fs/promises'
 import type { RecordingIndicator, NoteSaveResult, StartResult } from '../shared/types'
 
 // the transcript's player streams each meeting's audio from here; seeking needs stream support (before ready)
-protocol.registerSchemesAsPrivileged([{ scheme: AUDIO_SCHEME, privileges: { standard: true, secure: true, stream: true } }])
+// and Teardown's saved captures for the transcript (yogurt-capture://capture/<id>)
+protocol.registerSchemesAsPrivileged([{ scheme: AUDIO_SCHEME, privileges: { standard: true, secure: true, stream: true } }, { scheme: CAPTURE_SCHEME, privileges: { standard: true, secure: true } }])
 
 app.setName('Yogurt')
 // Windows shows notifications only for an app with this id (the installer's shortcut carries the same one, electron-builder appId)
@@ -349,6 +353,11 @@ const permissions = createPermissions({
   axAsked: () => !!loadSettings(join(userDataDir(), 'settings.json')).axAsked,
   setAxAsked: () => updateSettings(join(userDataDir(), 'settings.json'), { axAsked: true }),
   platform, micBlocked: () => micBlocked,
+  // Teardown's freeze: full Screen Recording, asked only from Settings or on the freeze's first use
+  screen: () => isFake() ? fakeScreen.status() : macScreenStatus(),
+  askScreen: () => isFake() ? fakeScreen.ask() : askMacScreen(),
+  screenAsked: () => !!loadSettings(join(userDataDir(), 'settings.json')).screenAsked,
+  setScreenAsked: () => updateSettings(join(userDataDir(), 'settings.json'), { screenAsked: true }),
 })
 
 /** Reuse the hidden main window, including its route, scroll, drafts and position. */
@@ -892,6 +901,8 @@ app.whenReady().then(() => {
   app.on('will-quit', () => dictation.stop())
   const micShortcut = hookMicShortcut(settingsFile)
   app.on('will-quit', () => micShortcut.stop())
+  const teardown = hookTeardown({ store, meetingDir: (id) => join(userDataDir(), 'meetings', id), screenReady: () => screenForFreeze(permissions) })
+  app.on('will-quit', () => teardown.stop())
   const openShortcut = hookOpenShortcut({ settingsFile, open: showMain })
   app.on('will-quit', () => openShortcut.stop())
   // names from the call: the call app is read while a meeting records, and each line of the other side gets the name talking then

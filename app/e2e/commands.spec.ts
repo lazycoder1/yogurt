@@ -190,6 +190,10 @@ test('page shortcuts are taught in the palette, work there, and respect modal ed
     await expect(page.getByTestId('folder-name-input')).toHaveCount(0)
     await page.keyboard.press('Meta+/')
     for (const label of ['Meetings', 'Ask', 'Trash']) await expect(page.getByTestId('shortcut-row').filter({ has: page.getByText(label, { exact: true }) })).toBeVisible()
+    // Teardown's keys, from shared/teardownShortcuts.ts
+    const freeze = page.getByTestId('shortcuts-dialog').locator('section').filter({ has: page.getByRole('heading', { name: 'In screen freeze mode' }) })
+    await expect(freeze.getByTestId('shortcut-row').first()).toHaveText('Freeze the screen while recording⌥⇧3')
+    await expect(freeze.getByTestId('shortcut-row').filter({ hasText: 'Pen' })).toHaveText('PenP / 1')
     await page.keyboard.press('Escape')
     await expect(page.getByTestId('shortcuts-dialog')).toHaveCount(0)
     const id = await app.evaluate(() => (globalThis as unknown as { __fake__: { bigMeeting(n: number): string } }).__fake__.bigMeeting(0))

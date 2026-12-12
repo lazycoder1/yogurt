@@ -24,6 +24,7 @@ import { followGlide, scrollBehavior } from '../motion'
 import { followTarget, inView } from '../../../shared/follow'
 import { afterFinal, joinWords } from '../../../shared/liveWords'
 import { isMine } from '../../../shared/micVoice'
+import { TranscriptCapture, useCaptures } from './TranscriptCapture'
 
 type Line = Omit<Segment, 'id'> & { id?: number; previous?:boolean }
 const key = (l: { track: string; startMs: number }) => `${l.track}:${l.startMs}`
@@ -419,11 +420,25 @@ export function Transcript({ id, notice, processing=false, replacing=false, reco
 
   const grouped = useMemo(() => timeline.map((run, i) => ({ ...run, k: key(run.lines[0]), rowKey: transcriptRowKey(run.lines[0].track, timeline[i - 1]?.lines.at(-1)) })), [timeline])
   const drawn = useMemo(() => (recording && !showAll ? recentRuns(grouped, LIVE_LINES, LIVE_STEP) : { runs: grouped, earlier: 0 }), [grouped, recording, showAll])
+  // Teardown captures sit before the first bubble that starts after them; those after every line trail the list
+  const captures = useCaptures(id)
+  const capturesAt = useMemo(() => {
+    const starts: number[] = []
+    for (const run of drawn.runs) for (const turn of turns(run.lines)) for (const b of bubbles(turn)) { const x = b[0]; starts.push('live' in x ? x.live.startMs : x.startMs) }
+    const before = new Map<number, typeof captures>(), after: typeof captures = []
+    for (const c of captures) {
+      // while only the latest lines are drawn, a capture from before them waits with the earlier lines
+      if (drawn.earlier > 0 && starts.length && c.atMs < starts[0]) continue
+      const at = starts.find(ms => ms > c.atMs)
+      if (at === undefined) after.push(c); else before.set(at, [...(before.get(at) ?? []), c])
+    }
+    return { before, after }
+  }, [captures, drawn])
   const find = useCallback((open: boolean) => {
     setFinding(open)
     if (open) { setShowAll(true); stick.current = false; ours.current?.stop(); ours.current = null }
   }, [])
-  const empty = loaded && !failed && timeline.length === 0 && (!processing || !!notice)
+  const empty = loaded && !failed && timeline.length === 0 && captures.length === 0 && (!processing || !!notice)
   const noticeContent = notice && <TranscriptionNotice notice={notice} centered={empty} hasLines={timeline.length > 0} />
   const Surface = inline ? 'section' : 'aside'
   const latest = <>
@@ -469,8 +484,9 @@ export function Transcript({ id, notice, processing=false, replacing=false, reco
                   <span data-testid="transcript-who" data-color={color} data-folder-color={color === undefined ? undefined : SPEAKER_COLORS[color]} className={`line-who font-medium ${me ? '' : 'text-muted'} ${named ? 'name-in' : 'invisible'}`}>{who(first)}</span>
                   <time className="turn-time tabular-nums text-muted">{clock(first.startMs)}</time>
                 </p>
-                {bubbles(turn).map((b, i, groups) => (
-                  <p key={transcriptRowKey(first.track, groups[i - 1]?.at(-1))} data-testid="transcript-bubble" data-track={first.track} dir="auto" className={`bubble ${me ? 'bubble-me' : 'bubble-them'}`}>
+                {bubbles(turn).map((b, i, groups) => (<Fragment key={transcriptRowKey(first.track, groups[i - 1]?.at(-1))}>
+                  {capturesAt.before.get('live' in b[0] ? b[0].live.startMs : b[0].startMs)?.map(c => <TranscriptCapture key={c.id} capture={c} />)}
+                  <p data-testid="transcript-bubble" data-track={first.track} dir="auto" className={`bubble ${me ? 'bubble-me' : 'bubble-them'}`}>
                     {b.map((x, i) => {
                       if ('live' in x) return <Fragment key="live">{i > 0 && ' '}<LiveWords said={x.live} /></Fragment>
                       const k = key(x)
@@ -482,10 +498,11 @@ export function Transcript({ id, notice, processing=false, replacing=false, reco
                       )
                     })}
                   </p>
-                ))}
+                </Fragment>))}
               </li>
             )
           })}</Fragment>)}
+          {capturesAt.after.map(c => <li key={`capture-${c.id}`} className="flex justify-center"><TranscriptCapture capture={c} /></li>)}
         </ol></ScrollFade>
         {floating ? createPortal(latest, floating) : latest}
       </div>

@@ -1,4 +1,4 @@
-import { AudioLines, Bell, CalendarDays, Mic, Users } from './components/Icons'
+import { AudioLines, Bell, CalendarDays, Mic, Monitor, Users } from './components/Icons'
 import type { PermissionKind } from '../../shared/types'
 import { osWords } from './keys'
 import { t } from '../../shared/i18n'
@@ -32,6 +32,13 @@ export const permissionCopy = (k: PermissionKind): { icon: typeof Mic; name: str
       }),
       pane: t('Accessibility'), where: t('In Accessibility, find Yogurt and turn it on.'),
     }
+    // Teardown's freeze. Says optional, and that only a press takes a picture, so it never reads against call audio's
+    // "Only sound is recorded": call audio stays sound only, and the screen is never recorded, only pictured on purpose.
+    case 'screen': return {
+      icon: Monitor, name: t('Screen freeze'),
+      reason: t('Optional. Freeze your screen during a recording to mark it up in your notes. Yogurt takes a picture only when you press the freeze shortcut.'),
+      pane: t('Screen & System Audio Recording'), where: t('In Screen & System Audio Recording, under Screen & System Audio Recording, turn on Yogurt.'),
+    }
   }
 }
 
@@ -43,6 +50,7 @@ export function finishSetupReason(k: PermissionKind): string {
     case 'notifications': return t('Asks you to record when a call starts.')
     case 'accessibility': return t('Names speakers in your transcript.')
     case 'calendar': return permissionCopy(k).reason
+    case 'screen': return permissionCopy(k).reason
   }
 }
 
@@ -55,6 +63,7 @@ export const screenCopy = (id: 'welcome' | PermissionKind | 'ready'): { title: s
     case 'calendar': return { title: t('Your calendar'), text: t("You can use calendar events to add meeting titles and attendees to your notes.") }
     case 'notifications': return { title: t('Recording reminders'), text: t('You can get a reminder when Yogurt detects a call.') }
     case 'accessibility': return { title: t('See who said what'), text: permissionCopy('accessibility').reason }
+    case 'screen': return { title: t('Screen freeze'), text: permissionCopy('screen').reason }
     case 'ready': return { title: t('Almost ready'), text: t('Yogurt is setting up transcription on your computer.') }
   }
 }

@@ -1,4 +1,4 @@
-import { app, ipcMain } from 'electron'
+import { app, ipcMain, nativeImage } from 'electron'
 import { randomBytes } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
@@ -16,6 +16,16 @@ export function mcpHelperPath(): string {
     join(__dirname, '../../resources/bin', file),
   ].filter((x): x is string => !!x)
   return candidates.find((c) => existsSync(c)) ?? candidates.at(-1)!
+}
+
+/** a PNG at most maxEdge pixels on its longer side, as PNG or JPEG, for get_capture_image; null when it can't be read */
+export function shrinkImage(png: Uint8Array, maxEdge: number, as: 'png' | 'jpeg'): { data: Uint8Array; width: number; height: number } | null {
+  const img = nativeImage.createFromBuffer(Buffer.from(png))
+  if (img.isEmpty()) return null
+  const { width, height } = img.getSize()
+  const k = Math.min(1, maxEdge / Math.max(width, height))
+  const out = k < 1 ? img.resize({ width: Math.max(1, Math.round(width * k)), height: Math.max(1, Math.round(height * k)), quality: 'good' }) : img
+  return { data: as === 'jpeg' ? out.toJPEG(85) : out.toPNG(), ...out.getSize() }
 }
 
 /** Linux: AI apps are given a copy in the profile folder, because the AppImage's own path moves each launch */
@@ -41,7 +51,9 @@ export async function hookMcp(d: {
   /** Settings is told when apps come and go */
   send: (clients: string[]) => void
 }) {
-  const mcp = createMcp({ store: d.store, enabled: d.enabled, changesEnabled: d.changesEnabled, me: d.me, version: d.version, audio: d.audio, app: d.app, platform: process.platform })
+  const mcp = createMcp({ store: d.store, enabled: d.enabled, changesEnabled: d.changesEnabled, me: d.me, version: d.version, audio: d.audio, app: d.app, platform: process.platform,
+    // Teardown keeps a meeting's captures in <profile>/meetings/<id>/captures (main/teardown.ts)
+    capturesDir: (id) => join(d.profile, 'meetings', id, 'captures'), shrinkImage })
   let server: Awaited<ReturnType<typeof serveMcp>> | undefined
   const address = mcpAddress(process.platform, d.profile, randomBytes(16).toString('hex'))
   try {

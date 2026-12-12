@@ -3,7 +3,7 @@ import { bootHoldMs, BOOT, firstRunPlan, isEssential, missing, nudge, screensOf,
 import { capabilities, supportedKinds } from '../src/shared/platform'
 import type { PermissionStatus } from '../src/shared/types'
 
-const all = (a: PermissionStatus[keyof PermissionStatus]): PermissionStatus => ({ mic: a, systemAudio: a, calendar: a, notifications: a, accessibility: a })
+const all = (a: PermissionStatus[keyof PermissionStatus]): PermissionStatus => ({ mic: a, systemAudio: a, calendar: a, notifications: a, accessibility: a, screen: a })
 
 describe('first run', () => {
   it('offers Granola once on a used computer, even if all permissions are already granted', () => {
@@ -19,7 +19,7 @@ describe('first run', () => {
     expect(plan.steps.every((s) => s.status === 'unknown')).toBe(true)
   })
   it('skips what is on, asked already or decided by an organisation; denied ones stay (System Settings)', () => {
-    const plan = firstRunPlan({ ask: true, welcomed: false, introSeen: false, status: { mic: 'granted', systemAudio: 'denied', calendar: 'restricted', notifications: 'asked', accessibility: 'unknown' } })
+    const plan = firstRunPlan({ ask: true, welcomed: false, introSeen: false, status: { mic: 'granted', systemAudio: 'denied', calendar: 'restricted', notifications: 'asked', accessibility: 'unknown', screen: 'unknown' } })
     expect(plan.steps).toEqual([{ kind: 'systemAudio', status: 'denied' }, { kind: 'accessibility', status: 'unknown' }])
   })
   it('nothing after it was shown once, or when this run may not ask', () => {
@@ -64,7 +64,7 @@ describe('what is essential', () => {
 
 describe('the Finish setup nudge', () => {
   it('lists what is still off, essential first, never what is on, asked or managed', () => {
-    const st: PermissionStatus = { mic: 'granted', systemAudio: 'unknown', calendar: 'denied', notifications: 'asked', accessibility: 'unknown' }
+    const st: PermissionStatus = { mic: 'granted', systemAudio: 'unknown', calendar: 'denied', notifications: 'asked', accessibility: 'unknown', screen: 'unknown' }
     expect(missing(st)).toEqual([
       { kind: 'systemAudio', status: 'unknown', essential: true },
       { kind: 'accessibility', status: 'unknown', essential: false },

@@ -8,6 +8,7 @@ import { echoConfidence } from './asr/echo'
 import { backfillPeople, rememberPeople, resolvePeople, searchPeopleIndex } from './people'
 import { attendeeMembership, companyDomain, isRoom, matchingOwnEmail, mergeNamedPeople, normalizedEmail, personEmail, sameAttendeeMembership } from '../shared/people'
 import type { MeetingSearch, SearchResult } from '../shared/types'
+import type { ScreenCapture } from '../shared/teardown'
 import type { FolderSuggestionRecord } from '../shared/folderSuggestion'
 import { unusedPreparedNote } from '../shared/agendaNote'
 import { speakerOrder } from '../shared/speakerColors'
@@ -88,6 +89,16 @@ const toMeeting = (r: Row): Meeting => ({
 const draftLine = (s: Omit<Segment, 'id'>) => ({ ...s, speaker: segmentSpeaker(s.speaker) })
 export const readDraftLines = (payload: unknown): Omit<Segment, 'id'>[] => JSON.parse(String(payload)).map(draftLine)
 
+const toCapture = (r: Row): ScreenCapture => {
+  let notes: string[] = []
+  try { const v: unknown = JSON.parse(String(r.notes)); if (Array.isArray(v)) notes = v.filter((x): x is string => typeof x === 'string') } catch { /* a damaged row still shows its image */ }
+  let steps: ScreenCapture['steps'] = []
+  try {
+    const v: unknown = JSON.parse(String(r.steps ?? '[]'))
+    if (Array.isArray(v)) steps = v.filter((x): x is ScreenCapture['steps'][number] => !!x && typeof x === 'object' && ['n', 'x', 'y'].every(k => Number.isFinite((x as Record<string, unknown>)[k])))
+  } catch { /* as above */ }
+  return { id: Number(r.id), meetingId: String(r.meeting_id), atMs: Number(r.at_ms), frozenAtMs: r.frozen_at_ms == null ? null : Number(r.frozen_at_ms), file: String(r.file), notes, steps, width: Number(r.width), height: Number(r.height), createdAt: Number(r.created_at) }
+}
 const toSegment = (r: Row): Segment => ({
   id: Number(r.id), meetingId: String(r.meeting_id), track: r.track as Segment['track'], startMs: Number(r.start_ms), endMs: Number(r.end_ms),
   text: String(r.text), speaker: segmentSpeaker(r.speaker), hidden: Number(r.hidden ?? 0) === 1,
@@ -312,6 +323,14 @@ export class Store {
     if (!meetingCols.includes('transcription_state')) this.db.exec('ALTER TABLE meetings ADD COLUMN transcription_state TEXT')
     if (!meetingCols.includes('transcription_was_pending')) this.db.exec('ALTER TABLE meetings ADD COLUMN transcription_was_pending INTEGER NOT NULL DEFAULT 0')
     if (!meetingCols.includes('transcription_again')) this.db.exec('ALTER TABLE meetings ADD COLUMN transcription_again INTEGER NOT NULL DEFAULT 0')
+    // Teardown: annotated screen captures, placed in the transcript at at_ms
+    this.db.exec('CREATE TABLE IF NOT EXISTS meeting_captures (id INTEGER PRIMARY KEY AUTOINCREMENT, meeting_id TEXT NOT NULL REFERENCES meetings(id) ON DELETE CASCADE, at_ms INTEGER NOT NULL, file TEXT NOT NULL, notes TEXT NOT NULL DEFAULT \'[]\', width INTEGER NOT NULL, height INTEGER NOT NULL, created_at INTEGER NOT NULL)')
+    this.db.exec('CREATE INDEX IF NOT EXISTS meeting_captures_meeting ON meeting_captures(meeting_id, at_ms)')
+    // at_ms is where the capture sits (when it was saved); frozen_at_ms, when the screen was frozen (rows from before: none)
+    const captureCols = (this.db.prepare('PRAGMA table_info(meeting_captures)').all() as Row[]).map((r) => String(r.name))
+    if (!captureCols.includes('frozen_at_ms')) this.db.exec('ALTER TABLE meeting_captures ADD COLUMN frozen_at_ms INTEGER')
+    // numbered step markers on the image: [{ n, x, y }] in the saved image's pixels
+    if (!captureCols.includes('steps')) this.db.exec("ALTER TABLE meeting_captures ADD COLUMN steps TEXT NOT NULL DEFAULT '[]'")
     this.db.exec('CREATE TABLE IF NOT EXISTS recording_speakers (meeting_id TEXT NOT NULL REFERENCES meetings(id) ON DELETE CASCADE, samples TEXT NOT NULL)')
     this.db.exec('CREATE TABLE IF NOT EXISTS transcription_drafts (meeting_id TEXT NOT NULL REFERENCES meetings(id) ON DELETE CASCADE, payload TEXT NOT NULL)')
     if (!meetingCols.includes('summary_manual')) this.db.exec('ALTER TABLE meetings ADD COLUMN summary_manual INTEGER NOT NULL DEFAULT 0')
@@ -647,6 +666,19 @@ export class Store {
       this.db.exec('COMMIT')
     } catch (e) { this.db.exec('ROLLBACK'); throw e }
   }
+  addCapture(c: Omit<ScreenCapture, 'id' | 'frozenAtMs' | 'steps'> & { frozenAtMs?: number | null; steps?: ScreenCapture['steps'] }): ScreenCapture {
+    const r = this.db.prepare('INSERT INTO meeting_captures (meeting_id, at_ms, frozen_at_ms, file, notes, steps, width, height, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(c.meetingId, c.atMs, c.frozenAtMs ?? null, c.file, JSON.stringify(c.notes), JSON.stringify(c.steps ?? []), c.width, c.height, c.createdAt)
+    return { ...c, frozenAtMs: c.frozenAtMs ?? null, steps: c.steps ?? [], id: Number(r.lastInsertRowid) }
+  }
+  captures(meetingId: string): ScreenCapture[] {
+    return (this.db.prepare('SELECT * FROM meeting_captures WHERE meeting_id = ? ORDER BY at_ms, id').all(meetingId) as Row[]).map(toCapture)
+  }
+  capture(id: number): ScreenCapture | undefined {
+    const r = this.db.prepare('SELECT * FROM meeting_captures WHERE id = ?').get(id) as Row | undefined
+    return r ? toCapture(r) : undefined
+  }
+  deleteCapture(id: number) { this.db.prepare('DELETE FROM meeting_captures WHERE id = ?').run(id) }
   /** the meeting's lines in order; hidden echo lines left out unless asked for */
   /** last: only the latest lines (the recorder's hover reads a recent tail, however long the meeting runs) */
   segments(meetingId: string, o: { hidden?: boolean; last?: number } = {}): Segment[] {

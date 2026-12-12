@@ -283,6 +283,16 @@ const api: YogurtApi = {
     pick: start => ipcRenderer.send('open-shortcut:pick', start),
     onSettings: fn => { const changed = () => fn(); ipcRenderer.on('open-shortcut:settings-changed', changed); return () => { ipcRenderer.off('open-shortcut:settings-changed', changed) } },
   },
+  teardown: {
+    frame: () => ipcRenderer.invoke('teardown:frame'),
+    onFrame: fn => { const on = () => fn(); ipcRenderer.on('teardown:frame', on); return () => { ipcRenderer.off('teardown:frame', on) } },
+    ready: token => ipcRenderer.send('teardown:ready', token),
+    save: (token, png, notes, width, height, steps) => ipcRenderer.invoke('teardown:save', token, png, notes, width, height, steps),
+    cancel: token => ipcRenderer.send('teardown:cancel', token),
+    list: meetingId => ipcRenderer.invoke('teardown:list', meetingId),
+    remove: id => ipcRenderer.invoke('teardown:remove', id),
+    onChanged: fn => { const on = (_e: unknown, id: string) => fn(id); ipcRenderer.on('teardown:changed', on); return () => { ipcRenderer.off('teardown:changed', on) } },
+  },
   micShortcut: {
     settings: () => ipcRenderer.invoke('mic-shortcut:settings'),
     set: patch => ipcRenderer.invoke('mic-shortcut:set', patch),

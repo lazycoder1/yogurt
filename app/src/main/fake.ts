@@ -68,6 +68,16 @@ let playerAsked = process.env.YOGURT_FAKE_PLAYER !== '1'
 const answer: FakeAccess = process.env.YOGURT_FAKE_ANSWER === 'deny' ? 'denied' : 'granted'
 const ask = (k: keyof typeof fakeAccess) => { if (fakeAccess[k] === 'unknown') fakeAccess[k] = answer }
 export const askFakeNotifications = () => { ask('notifications'); return fakeAccess.notifications }
+/**
+ * Fake mode: Screen Recording (Teardown's freeze), as Electron's getMediaAccessStatus('screen') would say it.
+ * YOGURT_FAKE_SCREEN sets it (granted unless told unknown or denied); like the Mac, never asked reads as 'denied'.
+ */
+let fakeScreenAccess = (process.env.YOGURT_FAKE_SCREEN as FakeAccess | undefined) ?? 'granted'
+export const fakeScreen = {
+  status: () => fakeScreenAccess === 'unknown' ? 'denied' : fakeScreenAccess,
+  ask: async () => { if (fakeScreenAccess === 'unknown') fakeScreenAccess = answer },
+  set: (a: FakeAccess) => { fakeScreenAccess = a },
+}
 /** fake mode: every media-pause, media-resume and media-auth the helper was asked for; YOGURT_FAKE_MUSIC=1 has Music playing */
 export const mediaCalls: string[][] = []
 /** also on disk, so a test can see what happened while Yogurt quit */
@@ -155,7 +165,7 @@ export const fakeNow = () => Date.now() + skew
  *   trayAccelerators()            the menu's shortcuts by label (Ctrl off a Mac)
  *   permissions()                 what permissions.status() says now
  *   accessibility(on)             the person changes Accessibility access in System Settings
- *   permission([kind, access])    the person changes any of them in System Settings (mic, systemAudio, notifications, accessibility, calendar)
+ *   permission([kind, access])    the person changes any of them in System Settings (mic, systemAudio, notifications, accessibility, calendar, screen)
  *   notice() / noticeClick()      the call-ended system notification (null: none); a click on it
  *   micDevices(list | null)       the Mac's mics are now these ({uid, name, default}; null: the usual three)
  *   chatMeetings()                two finished meetings with transcripts and notes, indexed for chat across meetings (their ids)
@@ -184,6 +194,7 @@ export function installFakeHooks(h: { silence(ms: number | null): Promise<void>;
     accessibility: (on: boolean) => { fakeAccess.accessibility = on ? 'granted' : 'denied' },
     permission: ([kind, access]: [string, FakeAccess]) => {
       if (kind === 'calendar') calendar = { granted: 'granted', denied: 'denied', unknown: 'notDetermined', restricted: 'restricted' }[access]
+      else if (kind === 'screen') fakeScreen.set(access)
       else if (kind in fakeAccess) fakeAccess[kind as keyof typeof fakeAccess] = access
     },
     notice: h.notice,

@@ -180,7 +180,7 @@ test('every permission step leads with what it gives, Allow asks the Mac, and Ac
     await expect(page.getByTestId('step-allow')).toHaveText('Continue')
     await page.getByTestId('step-allow').click()
     await expect(page.getByTestId('home')).toBeVisible({ timeout: 15_000 })
-    expect(await fake(app, 'permissions')).toEqual({ mic: 'granted', systemAudio: 'granted', calendar: 'granted', notifications: 'granted', accessibility: 'granted' })
+    expect(await fake(app, 'permissions')).toEqual({ mic: 'granted', systemAudio: 'granted', calendar: 'granted', notifications: 'granted', accessibility: 'granted', screen: 'granted' })
     // open at login is never asked, and stays off
     expect(settingsOf(dir)).toMatchObject({ welcomed: true })
     expect(settingsOf(dir).openAtLogin).toBeFalsy()

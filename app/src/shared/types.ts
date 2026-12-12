@@ -205,6 +205,19 @@ export type YogurtApi = {
     pick(start: boolean): void
     onSettings(fn: () => void): () => void
   }
+  /** Teardown: the freeze overlay and the captures it saves (shared/teardown.ts) */
+  teardown: {
+    /** the overlay: the frame waiting to be shown, if any */
+    frame(): Promise<import('./teardown').FrozenFrame | null>
+    onFrame(fn: () => void): () => void
+    /** the overlay has drawn the frame and can be shown */
+    ready(token: number): void
+    save(token: number, png: Uint8Array, notes: string[], width: number, height: number, steps?: import('./teardown').CaptureStep[]): Promise<boolean>
+    cancel(token: number): void
+    list(meetingId: string): Promise<import('./teardown').ScreenCapture[]>
+    remove(id: number): Promise<void>
+    onChanged(fn: (meetingId: string) => void): () => void
+  }
   micShortcut: {
     settings(): Promise<MicShortcutSettings>
     set(patch: { shortcut: string }): Promise<MicShortcutSettings>

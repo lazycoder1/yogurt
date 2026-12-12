@@ -14,12 +14,14 @@ import { App } from './App'
 import { Prompt } from './windows/Prompt'
 import { Widget } from './windows/Widget'
 import { Dictation } from './windows/Dictation'
+import { Teardown } from './windows/Teardown'
 import { applyLanguage, useLanguage } from './i18n'
 
 // The small prompt card, the recording widget and dictation's pill are the same page with #prompt, #widget and #dictation
-const Which = location.hash === '#prompt' ? Prompt : location.hash === '#widget' ? Widget : location.hash === '#dictation' ? Dictation : App
+const Which = location.hash === '#prompt' ? Prompt : location.hash === '#widget' ? Widget : location.hash === '#dictation' ? Dictation : location.hash === '#teardown' ? Teardown : App
 document.documentElement.classList.toggle('main-window', Which === App)
 document.documentElement.classList.toggle('dictation', Which === Dictation)
+document.documentElement.classList.toggle('teardown', Which === Teardown)
 // Windows and Linux: the system's window buttons over the top right, no traffic lights (workspace.css)
 if (window.yogurt.platform !== 'darwin') document.documentElement.dataset.chrome = 'overlay'
 installRendererErrors()

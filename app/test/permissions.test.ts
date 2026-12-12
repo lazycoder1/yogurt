@@ -31,7 +31,7 @@ describe('permission status from the helper', () => {
   })
   it('a failing helper reads as unknown, never an error', async () => {
     const p = createPermissions({ helper: async () => { throw new Error('gone') }, notifications: () => 'unknown', askNotifications: async () => 'unknown', open: () => {} })
-    expect(await p.status()).toEqual({ mic: 'unknown', systemAudio: 'unknown', calendar: 'unknown', accessibility: 'unknown', notifications: 'unknown' })
+    expect(await p.status()).toEqual({ mic: 'unknown', systemAudio: 'unknown', calendar: 'unknown', accessibility: 'unknown', notifications: 'unknown', screen: 'unknown' })
     expect(await p.request('mic')).toBe('unknown')
   })
   it('awaits the notification identity check without treating a confirmed post as authorization', async () => {
@@ -97,6 +97,8 @@ describe('permissions on Windows and Linux', () => {
         // Linux reads call names through AT-SPI, which has no permission prompt; Windows has no such permission
         accessibility: 'granted',
         notifications: 'granted',
+        // screen capture asks nothing off a Mac
+        screen: 'granted',
       })
       expect(await p.request('mic')).toBe('granted')
       expect(calls).toEqual([])

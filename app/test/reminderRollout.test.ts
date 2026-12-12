@@ -19,7 +19,7 @@ function fixture(existing?: Settings) {
   if (existing) updateSettings(file, existing)
   beginReminderOnboarding(file)
   let connected = true, result: Access = 'granted'
-  const status: PermissionStatus = { mic: 'unknown', systemAudio: 'unknown', calendar: 'granted', notifications: 'unknown', accessibility: 'unknown' }
+  const status: PermissionStatus = { mic: 'unknown', systemAudio: 'unknown', calendar: 'granted', notifications: 'unknown', accessibility: 'unknown', screen: 'unknown' }
   const permissions = {
     status: vi.fn(async () => ({ ...status })),
     request: vi.fn(async () => { status.notifications = result; return result }),

@@ -38,7 +38,7 @@ test('first run asks one thing at a time, then home; the next launch asks nothin
     await page.getByTestId('step-allow').click()
     await expect(page.getByTestId('home')).toBeVisible({ timeout: 15_000 })
     const st = await fake(app, 'permissions') as Record<string, string>
-    expect(st).toEqual({ mic: 'granted', systemAudio: 'granted', calendar: 'granted', notifications: 'granted', accessibility: 'granted' })
+    expect(st).toEqual({ mic: 'granted', systemAudio: 'granted', calendar: 'granted', notifications: 'granted', accessibility: 'granted', screen: 'granted' })
     expect(settingsOf(dir)).toMatchObject({ welcomed: true })
   } finally { await app.close() }
   const again = await launch(dir, firstRun)
@@ -92,7 +92,8 @@ test('settings: granted permissions offer Manage, with open at login and theme c
     await openFromCorner(page, 'settings-open', 'recording')
     await expect(page.getByTestId('settings')).toBeVisible()
     const rows = page.getByTestId('permission-row')
-    await expect(rows).toHaveCount(3)
+    // mic, call audio, names from calls, screen freeze
+    await expect(rows).toHaveCount(4)
     await expect(rows.nth(0)).toHaveAttribute('data-status', 'granted')
     await expect(rows.nth(1).getByTestId('permission-open')).toHaveText('Manage')
     await rows.nth(1).getByTestId('permission-open').click()
@@ -248,6 +249,42 @@ test('quitting while recording plays the music again', async () => {
   await expect.poll(async () => (await fake(app, 'main') as { mediaCalls: string[][] }).mediaCalls).toEqual([['media-pause']])
   await app.close()
   expect(readFileSync(join(dir, 'fake-media.log'), 'utf8').trim().split('\n')).toEqual(['media-pause', 'media-resume com.apple.Music'])
+})
+
+test('screen freeze: never a first-run step; Settings asks with the Mac prompt once, then only System Settings', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'yogurt-e2e-'))
+  // everything else on: a first run that would still ask for the screen shows a step here
+  const app = await launch(dir, { YOGURT_FAKE_PERMISSIONS: 'granted', YOGURT_FAKE_CALENDAR: 'granted', YOGURT_FAKE_SCREEN: 'unknown' })
+  try {
+    const page = await app.firstWindow()
+    await page.getByTestId('intro-next').click()
+    await expect(page.getByTestId('home')).toBeVisible({ timeout: 15_000 })
+    await expect(page.getByTestId('onboarding-step')).toHaveCount(0)
+    await openFromCorner(page, 'settings-open', 'recording')
+    const row = page.locator('[data-testid="permission-row"][data-kind="screen"]')
+    await expect(row).toHaveAttribute('data-status', 'unknown')
+    await expect(row).toContainText('Screen freeze')
+    await expect(row).toContainText('Optional. Freeze your screen during a recording to mark it up in your notes.')
+    if (process.env.YOGURT_E2E_SHOTS) await row.screenshot({ path: join(process.env.YOGURT_E2E_SHOTS, 'screen-row-unknown.png') })
+    await row.getByTestId('permission-ask').click()
+    await expect(row).toHaveAttribute('data-status', 'granted')
+    await expect(row.getByTestId('permission-status')).toHaveText('On')
+    expect(settingsOf(dir).screenAsked).toBe(true)
+    if (process.env.YOGURT_E2E_SHOTS) await page.getByTestId('settings').screenshot({ path: join(process.env.YOGURT_E2E_SHOTS, 'settings-screen-on.png') })
+  } finally { await app.close() }
+  const dir2 = mkdtempSync(join(tmpdir(), 'yogurt-e2e-'))
+  const no = await launch(dir2, { YOGURT_FAKE_SCREEN: 'unknown', YOGURT_FAKE_ANSWER: 'deny' })
+  try {
+    const page = await no.firstWindow()
+    await expect(page.getByTestId('home')).toBeVisible()
+    await openFromCorner(page, 'settings-open', 'recording')
+    const row = page.locator('[data-testid="permission-row"][data-kind="screen"]')
+    await row.getByTestId('permission-ask').click()
+    await expect(row).toHaveAttribute('data-status', 'denied')
+    await expect(row.getByTestId('permission-open')).toHaveText('Turn on')
+    await row.getByTestId('permission-open').click()
+    expect((await fake(no, 'main') as { systemSettings: string[] }).systemSettings).toEqual([expect.stringContaining('Privacy_ScreenCapture')])
+  } finally { await no.close() }
 })
 
 test('managed Macs and notifications already asked read plainly in Settings', async () => {

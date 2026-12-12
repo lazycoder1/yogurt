@@ -53,6 +53,8 @@ export type Settings = { theme?: 'light' | 'dark'; language?: string; /** what t
   notificationsAskedFor?: string[]
   /** Accessibility was asked for once (the Mac's prompt shows only the first time; after it, only System Settings) */
   axAsked?: boolean
+  /** Screen Recording (Teardown's freeze) was asked for once; the Mac only ever says yes or no, so this tells "not asked" from "off" */
+  screenAsked?: boolean
   /** AI apps on this Mac (Claude, Cursor, …) may read meetings through MCP; off unless the person turned it on */
   aiApps?: boolean
   /** those AI apps may also change meetings, notes and a few settings (never delete for good); off unless turned on */

@@ -5,6 +5,13 @@ import type { Access, OnboardingPlan, OnboardingStep, PermissionKind, Permission
 export const ESSENTIAL: readonly PermissionKind[] = ['mic', 'systemAudio']
 export const isEssential = (k: PermissionKind) => ESSENTIAL.includes(k)
 
+/**
+ * Screen Recording (Teardown's freeze) is for one optional shortcut: it is asked the first time the freeze is used, or
+ * from Settings, never in the first run or Finish setup, where it would sit beside call audio's "only sound is recorded".
+ */
+export const JUST_IN_TIME: readonly PermissionKind[] = ['screen']
+const upFront = (k: PermissionKind) => !JUST_IN_TIME.includes(k)
+
 /** still something the person can say yes to: not on, not asked already (notifications), not decided by an organisation */
 const open = (a: Access) => a === 'unknown' || a === 'denied'
 
@@ -17,7 +24,7 @@ export function firstRunPlan(o: { granola?: boolean; ask: boolean; welcomed: boo
   /** Windows and Linux: the calendar is a calendar link; its screen asks for one while none is connected */
   calendarLink?: { linked: boolean } }): OnboardingPlan {
   if (!o.ask || o.welcomed) return { intro: false, steps: [] }
-  const steps: OnboardingStep[] = (o.kinds ?? PERMISSION_KINDS).filter((k) => open(o.status[k])).map((kind) => ({ kind, status: o.status[kind] }))
+  const steps: OnboardingStep[] = (o.kinds ?? PERMISSION_KINDS).filter((k) => upFront(k) && open(o.status[k])).map((kind) => ({ kind, status: o.status[kind] }))
   if (o.calendarLink && !o.calendarLink.linked) steps.push({ kind: 'calendar', status: 'unknown' })
   return { intro: !o.introSeen, steps, ...(o.granola && { granola: true }) }
 }
@@ -41,7 +48,7 @@ export const viaSystemSettings = (k: PermissionKind, a: Access) => a === 'denied
 
 export type Missing = { kind: PermissionKind; status: Access; essential: boolean }
 /** Calendar connection lives in the Meetings agenda instead of this checklist. */
-export const FINISH_SETUP_KINDS = PERMISSION_KINDS.filter(k => k !== 'calendar')
+export const FINISH_SETUP_KINDS = PERMISSION_KINDS.filter(k => k !== 'calendar' && upFront(k))
 const finishKinds = (kinds: readonly PermissionKind[]) => FINISH_SETUP_KINDS.filter((k) => kinds.includes(k))
 /** what is still off after the first run, the essential ones first */
 export function missing(st: PermissionStatus, kinds: readonly PermissionKind[] = PERMISSION_KINDS): Missing[] {
