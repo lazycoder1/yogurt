@@ -3,6 +3,7 @@
 // macOS 14.2+; the audio-capture permission needs 14.4). Yogurt never joins the call.
 //   yogurt-audio record --dir DIR [--part N --start-ms X] [--mic-muted] [--mic UID]
 //   yogurt-audio join --dir DIR
+//   yogurt-audio audio-auth    shows System Audio Recording's prompt (the first time) by starting a tap for 2 s
 //   yogurt-audio mute-others   (dictation) every other app silent until stdin closes or SIGTERM; Yogurt's own sounds still play
 // A restart after a crash is part N (N >= 1) and carries on at meeting time X: it writes DIR/me.N.m4a and DIR/them.N.m4a,
 // whose file time starts at X, and its pcm ms continue from X. Existing parts are never deleted.
@@ -329,6 +330,12 @@ func micDevice(uid: String) -> AudioObjectID? {
 }
 
 /// The system's own answer for "System Audio Recording": 0 allowed, 1 denied, 2 not asked yet (or unknown)
+#if MAS
+// The App Store build calls no private API (TCC.framework). It can't read the answer: it starts the tap, and the first
+// start shows the system's prompt. A tap that was turned down only hears silence.
+func audioCapturePermission() -> Int { 2 }
+func requestAudioCapture(_ done: @escaping (Bool) -> Void) { done(true) }
+#else
 func audioCapturePermission() -> Int {
   typealias Preflight = @convention(c) (CFString, CFDictionary?) -> Int
   guard let h = dlopen("/System/Library/PrivateFrameworks/TCC.framework/Versions/A/TCC", RTLD_NOW),
@@ -341,6 +348,7 @@ func requestAudioCapture(_ done: @escaping (Bool) -> Void) {
         let sym = dlsym(h, "TCCAccessRequest") else { return done(true) }
   unsafeBitCast(sym, to: Request.self)("kTCCServiceAudioCapture" as CFString, nil, done)
 }
+#endif
 
 // MARK: the computer's sound
 
@@ -1297,6 +1305,18 @@ if args.count >= 2, args[1] == "speech-locales" || args[1] == "speech-install" {
   exit(0)
   #endif
 }
+// audio-auth: asks for System Audio Recording the public way, by starting a tap on the computer's sound for 2 s (the
+// sound is thrown away). The first start shows the system's prompt. The App Store build uses it, having no private TCC
+// to ask with. stdout: {"started":bool}.
+if args.count >= 2, args[1] == "audio-auth" {
+  let probe = SystemAudio { _, _ in }
+  let started = probe.start()
+  Thread.sleep(forTimeInterval: 2)
+  probe.stop()
+  print(#"{"started":\#(started)}"#)
+  exit(0)
+}
+
 // Dictation: a muted tap on every process but Yogurt's. Muting only stops their sound reaching the speakers
 // (CATapMuted), so a meeting's own tap still records the other side. A tap does nothing, its mute included, until a
 // running device holds it: so, like the recorder, a private device around it, clocked by the speakers, runs and throws
@@ -1304,7 +1324,12 @@ if args.count >= 2, args[1] == "speech-locales" || args[1] == "speech-install" {
 // device runs; every failure is one stderr line. The tap and device are this process's, so they end with it, crash
 // included, and the sound comes back.
 if args.count >= 2, args[1] == "mute-others" {
+  // the App Store build can't read the answer (no private TCC): it mutes only once a call's audio was asked for
+  #if MAS
+  guard ProcessInfo.processInfo.environment["YOGURT_AUDIO_ASKED"] == "1" else { log("mute-others: System Audio Recording was not asked for yet"); exit(0) }
+  #else
   guard audioCapturePermission() == 0 else { log("mute-others: System Audio Recording is not allowed"); exit(0) }
+  #endif
   var tap = AudioObjectID(kAudioObjectUnknown), agg = AudioObjectID(kAudioObjectUnknown)
   var proc: AudioDeviceIOProcID?
   /// set on the work queue once the device has run

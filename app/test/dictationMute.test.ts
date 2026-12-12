@@ -21,3 +21,10 @@ it("logs the helper's muting line and its problems, and stops it", async () => {
   stop()
   expect(child.kill).toHaveBeenCalledOnce()
 })
+
+it('the store build tells the helper call audio was asked for, as it cannot read the answer itself', () => {
+  const child = Object.assign(new EventEmitter(), { stdout: new PassThrough(), stderr: new PassThrough(), kill: vi.fn() })
+  vi.mocked(spawn).mockReturnValueOnce(child as unknown as ReturnType<typeof spawn>)
+  muteOtherAudio(true)
+  expect(vi.mocked(spawn).mock.lastCall?.[2]).toMatchObject({ env: { YOGURT_AUDIO_ASKED: '1' } })
+})

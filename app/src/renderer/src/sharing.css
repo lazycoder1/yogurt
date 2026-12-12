@@ -127,7 +127,7 @@
 .links-nav { margin-bottom:6px; }
 
 .links-library { scroll-padding-block:144px 8px; }
-.links-tools { position:sticky;top:-29px;z-index:4;padding-block:12px;background:var(--bg); }
+.links-tools { position:sticky;top:-29px;z-index:4;padding-block:12px;background:var(--reading-surface,var(--bg)); }
 .links-controls { display:flex;align-items:center;justify-content:space-between;gap:16px; }
 .links-tabs { margin:0;flex:none;width:max-content; }
 .links-tabs button { display:flex;align-items:center;gap:7px;flex:none;padding-inline:10px;font-weight:500; }

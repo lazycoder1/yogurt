@@ -1,7 +1,10 @@
 import { EventEmitter } from 'node:events'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { RecordingIndicator } from '../src/shared/types'
-import type { DisplayNotch, WidgetLayout } from '../src/shared/widgetMorph'
+import { PILL_FIRST_HEIGHT, type DisplayNotch, type WidgetLayout } from '../src/shared/widgetMorph'
+
+/** the resting pill is a narrow column: 42pt wide, its height measured by the renderer */
+const PILL = { width: 42, height: PILL_FIRST_HEIGHT }
 
 type Display = Pick<Electron.Display, 'id' | 'bounds' | 'workArea'>
 
@@ -108,7 +111,13 @@ describe('floating recorder placement', () => {
     expect(win.options.width).toBeGreaterThanOrEqual(340)
     expect(win.options.height).toBeGreaterThanOrEqual(446)
     expect(win.setIgnoreMouseEvents).toHaveBeenCalledWith(true, { forward: true })
-    expect(widget.snapshot().bounds).toMatchObject({ width: 79, height: 42 })
+    expect(widget.snapshot().bounds).toMatchObject(PILL)
+  })
+  it('rests against the right edge of the work area, a little above the middle, until dragged', () => {
+    const area = state.displays[0].workArea, b = widget.snapshot().bounds!
+    expect(b.x + b.width).toBe(area.x + area.width - 12)
+    expect(b.y).toBe(Math.round(area.y + area.height * 0.38))
+    expect(b.height).toBeGreaterThan(b.width)
   })
   it('uses a tool window on Windows without taking focus', async () => {
     const { createWidget } = await import('../src/main/widget')
@@ -168,20 +177,21 @@ describe('floating recorder placement', () => {
     const chosen = widget.snapshot().bounds!
     expect(chosen).toEqual({ ...before, x: before.x - 100, y: before.y + 10 })
     expect(win.getBounds()).toEqual({ ...frame, x: frame.x - 100, y: frame.y + 10 })
-    send('widget:size', 118, 42)
-    expect(widget.snapshot().bounds).toEqual({ ...chosen, x: chosen.x + chosen.width - 118, width: 118 })
+    // a mute badge makes the column taller; its top edge, shared with the card, stays put
+    send('widget:size', 42, 143)
+    expect(widget.snapshot().bounds).toEqual({ ...chosen, height: 143 })
     const resized = widget.snapshot().bounds
     state.stop!({ id: 'meeting' })
     state.start!({ id: 'next', title: 'Next meeting', startedAt: 1 })
     expect(widget.snapshot().bounds).toEqual(resized)
   })
-  it.each([42, 180, 390, 446])('drags a %spt surface to every work area edge without moving it on release', async height => {
+  it.each([PILL_FIRST_HEIGHT, 180, 390, 446])('drags a %spt surface to every work area edge without moving it on release', async height => {
     const { widgetLayout } = await import('../src/shared/widgetMorph')
     const area = state.displays[0].workArea
     area.y = 24; area.height = 776
     state.displayEvents.get('display-metrics-changed')!()
     const before = widget.snapshot().bounds!, layout = widgetLayout(before, area)
-    const surface = { ...(height === 42 ? layout.pill : layout.open), height, radius: 16 }
+    const surface = { ...(height === PILL_FIRST_HEIGHT ? layout.pill : layout.open), height, radius: 16 }
     send('widget:surface', surface)
     send('widget:pressed', true)
     const frame = win.getBounds()
@@ -211,29 +221,31 @@ describe('floating recorder placement', () => {
       const dropped = win.getBounds()
       send('widget:drag-end'); send('widget:pressed', false)
       expect(widget.snapshot().bounds).toEqual({ ...before, ...previous })
-      if (height > 42) {
-        send('widget:size', 134, 42)
+      if (height > PILL_FIRST_HEIGHT) {
+        send('widget:size', 42, 134)
         expect(win.getBounds()).toEqual(dropped)
-        expect(widget.snapshot().bounds).toEqual({ ...before, ...previous, x: previous.x + before.width - 134, width: 134 })
+        expect(widget.snapshot().bounds).toEqual({ ...before, ...previous, height: 134 })
       }
       else expect(win.getBounds()).toEqual(widgetLayout({ ...before, ...previous }, area).bounds)
       expect(state.windows).toHaveLength(1)
     } finally { area.y = 0; area.height = 800 }
   })
-  it('defers row sizing while pressed and keeps the right edge fixed afterward', () => {
+  it('defers column sizing while pressed and keeps the top and right edges fixed afterward', () => {
     const before = widget.snapshot().bounds!
-    send('widget:pressed', true); send('widget:size', 134, 42)
+    send('widget:pressed', true); send('widget:size', 42, 134)
     expect(widget.snapshot().bounds).toEqual(before)
-    send('widget:pressed', false); send('widget:size', 134, 42)
-    expect(widget.snapshot().bounds).toEqual({ ...before, x: before.x + before.width - 134, width: 134 })
+    send('widget:pressed', false); send('widget:size', 42, 134)
+    expect(widget.snapshot().bounds).toEqual({ ...before, height: 134 })
+    send('widget:size', 60, 134)
+    expect(widget.snapshot().bounds).toEqual({ ...before, x: before.x + before.width - 60, width: 60, height: 134 })
   })
   it('accepts the new compact width even when the last reported surface was expanded', () => {
     const native = win.getBounds(), initial = widget.snapshot().bounds!
     const right = initial.x + initial.width
     send('widget:surface', { x: 8, y: 8, width: 340, height: 390, radius: 16 })
-    for (const width of [79, 128, 79]) {
-      send('widget:size', width, 42)
-      expect(widget.snapshot().bounds).toEqual({ ...initial, width, x: right - width })
+    for (const height of [PILL_FIRST_HEIGHT, 135, PILL_FIRST_HEIGHT]) {
+      send('widget:size', 42, height)
+      expect(widget.snapshot().bounds).toEqual({ ...initial, height, x: right - 42 })
       expect(win.getBounds()).toEqual(native)
     }
   })
@@ -254,7 +266,7 @@ describe('floating recorder placement', () => {
     // Finish closing, with an unchanged row width, then use the same target on reopen.
     intent.leave(1000); expect(intent.tick(1480)).toBe(false)
     send('widget:surface', { ...latest().pill, radius: 10 })
-    send('widget:size', frame.pill.width, 42)
+    send('widget:size', frame.pill.width, frame.pill.height)
     intent.enter(1500); expect(intent.tick(1720)).toBe(true)
     expect(widgetExpanded(latest(), false)).toMatchObject({ width: 340, height: 390 })
     expect(latest().open.width).toBe(340)
@@ -272,11 +284,11 @@ describe('floating recorder placement', () => {
   })
   it('turns inward at both screen edges without changing the pill anchor', () => {
     send('widget:drag', 9999, 9999); send('widget:drag-end')
-    expect(widget.snapshot().bounds).toEqual({ x: 1121, y: 758, width: 79, height: 42 })
+    expect(widget.snapshot().bounds).toEqual({ x: 1200 - PILL.width, y: 800 - PILL.height, ...PILL })
     expect(win.getBounds().x + win.getBounds().width).toBe(1200)
     expect(win.getBounds().y + win.getBounds().height).toBe(800)
     send('widget:drag', -9999, -9999); send('widget:drag-end')
-    expect(widget.snapshot().bounds).toEqual({ x: -1000, y: -200, width: 79, height: 42 })
+    expect(widget.snapshot().bounds).toEqual({ x: -1000, y: -200, ...PILL })
     expect(win.getBounds()).toMatchObject({ x: -1000, y: -200 })
   })
   it('refits after display changes and removes its display listeners on stop', () => {
@@ -285,7 +297,7 @@ describe('floating recorder placement', () => {
     try {
       area.height = 300
       state.displayEvents.get('display-metrics-changed')!()
-      expect(widget.snapshot().bounds!.y).toBe(258)
+      expect(widget.snapshot().bounds!.y).toBe(300 - PILL.height)
       expect(win.getBounds()).toMatchObject({ y: 0, height: 300 })
       state.stop!({ id: 'meeting' })
       expect(state.displayEvents.size).toBe(0)
@@ -294,7 +306,7 @@ describe('floating recorder placement', () => {
   it('rejects malformed sizing, hit regions and foreign senders', () => {
     const before = widget.snapshot().bounds
     for (const pair of [[NaN, 1], [1, Infinity], ['2', 3], [1, undefined]]) send('widget:drag', ...pair)
-    for (const pair of [[NaN, 42], [601, 42], [0, 0], [118, 400]]) send('widget:size', ...pair)
+    for (const pair of [[NaN, 42], [601, 42], [0, 0], [118, 400], [42, 20], [42, '102']]) send('widget:size', ...pair)
     state.handlers.get('widget:drag')!({ sender: {} }, 20, 20)
     for (const shape of [null, {}, { x: 0, y: 0, width: 340, height: 400, radius: NaN }]) send('widget:surface', shape)
     expect(widget.snapshot().bounds).toEqual(before)
@@ -393,8 +405,8 @@ describe('finished meeting notifications', () => {
   it('uses the existing save warning and does not notify again when Retry succeeds', async () => {
     state.stopPending = true
     finish(); await Promise.resolve()
-    expect(widget.snapshot().notice?.title).toBe('Recording stopped. Open Yogurt to finish saving.')
-    expect(widget.snapshot().view?.note?.text).toBe('Recording stopped. Open Yogurt to finish saving.')
+    expect(widget.snapshot().notice?.title).toBe('Recording stopped. Open Teardown to finish saving.')
+    expect(widget.snapshot().view?.note?.text).toBe('Recording stopped. Open Teardown to finish saving.')
     state.stopPending = false; state.change!(stopped)
     await Promise.resolve()
     expect(state.notifications).toHaveLength(1)
@@ -444,7 +456,7 @@ describe('hidden, the recorder does no work (the audit: its 4/s clock and meter 
     const w = createWidget({ open, stop: vi.fn(), foreground: () => front, platform: 'darwin' })
     state.start!({ id: 'meeting3', title: 'Review', startedAt: 0 })
     const win3 = state.windows.at(-1)
-    send('widget:size', 79, 42)
+    send('widget:size', PILL.width, PILL.height)
     w.visibilityChanged()
     expect(win3.webContents.setBackgroundThrottling).toHaveBeenLastCalledWith(true)
     front = false
@@ -462,7 +474,7 @@ it('hides an expanded pill immediately and keeps the note recording and warning 
   indicator = 'off'; widget.visibilityChanged()
   expect(hide).toHaveBeenCalled()
   state.recording!({ t: 'warn', code: 'falling-behind' })
-  expect(widget.snapshot()).toMatchObject({ visible: false, view: { kind: 'recording', note: { text: 'Yogurt is falling behind. Some lines may be missing.' } } })
+  expect(widget.snapshot()).toMatchObject({ visible: false, view: { kind: 'recording', note: { text: 'Teardown is falling behind. Some lines may be missing.' } } })
   expect(win.webContents.send).toHaveBeenCalledWith('widget:reset')
   expect(show).not.toHaveBeenCalled()
   expect(state.notifications).toHaveLength(0)
@@ -474,7 +486,7 @@ it('hides an expanded pill immediately and keeps the note recording and warning 
 describe('on screen, for the menu bar’s timer (Y593: one live timer)', () => {
   it('a pill counts once painted, and not while paused, behind Yogurt, set to Off, or stopped; each change is reported once', () => {
     expect(widget.onScreen()).toBe(false) // shown, but its window waits for the first paint
-    send('widget:surface', { x: 0, y: 0, width: 79, height: 42, radius: 10 })
+    send('widget:surface', { x: 0, y: 0, ...PILL, radius: 10 })
     expect(widget.onScreen()).toBe(true)
     expect(onScreenChanged).toHaveBeenCalledTimes(1)
     widget.visibilityChanged()
@@ -495,7 +507,7 @@ describe('on screen, for the menu bar’s timer (Y593: one live timer)', () => {
     expect(onScreenChanged).toHaveBeenCalledTimes(6)
   })
   it('clicking the pill to open the note takes it off screen at once', () => {
-    send('widget:surface', { x: 0, y: 0, width: 79, height: 42, radius: 10 })
+    send('widget:surface', { x: 0, y: 0, ...PILL, radius: 10 })
     onScreenChanged.mockClear()
     send('widget:open')
     expect(widget.onScreen()).toBe(false)

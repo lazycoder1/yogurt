@@ -1,3 +1,4 @@
+import { productName } from '../shared/project'
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
@@ -25,7 +26,7 @@ export function desktopEntry(exec: string, icon: string, hidden: boolean): strin
   return [
     '[Desktop Entry]',
     'Type=Application',
-    'Name=Yogurt',
+    `Name=${productName}`,
     'Comment=Meeting notes that stay on your computer',
     `Exec=${exec} %U`,
     `Icon=${icon}`,

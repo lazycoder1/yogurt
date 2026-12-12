@@ -179,7 +179,7 @@ it('never creates a native icon in background tests, even when toggled on', () =
   const tray = createTray({ show: false, ...d })
   tray.setVisible(false); tray.setVisible(true)
   expect(state.trays).toHaveLength(0)
-  expect(tray.items()).toContain('Open Yogurt')
+  expect(tray.items()).toContain('Open Teardown')
   tray.click('open'); expect(d.open).toHaveBeenCalledOnce()
 })
 
@@ -210,7 +210,7 @@ it('leaves the timer to the pill or notch while it is on screen, and takes it ba
   expect(icon.setTitle).toHaveBeenLastCalledWith('', { fontType: 'monospacedDigit' })
   expect(basename(icon.image.path)).toBe('tray.png')
   expect(icon.setImage).not.toHaveBeenCalled()
-  expect(icon.setToolTip).toHaveBeenLastCalledWith('Yogurt is recording')
+  expect(icon.setToolTip).toHaveBeenLastCalledWith('Teardown is recording')
   shown = false; tray.indicatorChanged()
   expect(icon.setTitle).toHaveBeenLastCalledWith('12:03', { fontType: 'monospacedDigit' })
   expect(basename(icon.setImage.mock.lastCall[0].path)).toBe('tray-titled.png')
@@ -417,7 +417,7 @@ it.each(['darwin', 'linux', 'win32'])('%s applies the switch immediately and ret
   expect(text()).toBe(idle)
   tray.setShowNextMeeting(true)
   state.meeting = { id: 'recording', title: 'Notes' }; state.change()
-  expect(text()).toBe(os === 'darwin' ? '12:03' : os === 'linux' ? 'Yogurt is recording' : '● 12:03')
+  expect(text()).toBe(os === 'darwin' ? '12:03' : os === 'linux' ? 'Teardown is recording' : '● 12:03')
   tray.setShowNextMeeting(false)
   state.paused = true; state.recording({ t: 'paused' })
   const writes = state.trays.at(-1)[os === 'darwin' ? 'setTitle' : 'setToolTip']
@@ -426,7 +426,7 @@ it.each(['darwin', 'linux', 'win32'])('%s applies the switch immediately and ret
   await vi.advanceTimersByTimeAsync(3000)
   expect(writes).not.toHaveBeenCalled()
   state.paused = false; state.recording({ t: 'paused' })
-  expect(text()).toBe(os === 'darwin' ? '12:03' : os === 'linux' ? 'Yogurt is recording' : '● 12:03')
+  expect(text()).toBe(os === 'darwin' ? '12:03' : os === 'linux' ? 'Teardown is recording' : '● 12:03')
   // Linux: the running recording writes nothing more each second, so an open menu isn't sent again and redrawn (#265)
   if (os === 'linux') { writes.mockClear(); await vi.advanceTimersByTimeAsync(3000); expect(writes).not.toHaveBeenCalled() }
   state.meeting = null; state.change()
@@ -506,7 +506,7 @@ it('keeps the recording warning available when the pill is hidden, through pause
   let pill = true
   const tray = createTray({ show: true, showNextMeeting: false, recordingIndicatorVisible: () => pill, ...actions() })
   state.meeting = { id: 'first', title: 'Review' }; state.change()
-  const warning = 'Yogurt is falling behind. Some lines may be missing.'
+  const warning = 'Teardown is falling behind. Some lines may be missing.'
   state.recording({ t: 'warn', code: 'falling-behind' })
   expect(tray.items()).not.toContain(warning)
   pill = false; tray.refresh()
@@ -542,7 +542,7 @@ it.each(['darwin', 'win32', 'linux'])('%s hides names in the title or tooltip wh
   state.meeting = { id: 'm1', title: 'Private planning' }; tray.refresh()
   expect(tray.items()).toContain('Recording · Private planning')
   expect(tray.items()).toEqual(expect.arrayContaining(['Upcoming in 30 m', expect.stringContaining(' · Budget review')]))
-  expect(text()).toBe(os === 'darwin' ? '12:03' : os === 'win32' ? '● 12:03' : 'Yogurt is recording')
+  expect(text()).toBe(os === 'darwin' ? '12:03' : os === 'win32' ? '● 12:03' : 'Teardown is recording')
   state.paused = true; state.recording({ t: 'paused' })
   expect(tray.items()).toContain('Paused · Private planning')
   expect(tray.items()).toEqual(expect.arrayContaining(['Upcoming in 30 m', expect.stringContaining(' · Budget review')]))
@@ -573,7 +573,7 @@ it.each(['darwin', 'linux', 'win32'])('%s: while recording, the menu still says 
   const icon = state.trays[0]
   const menu = () => (icon.setContextMenu.mock.lastCall[0] as { type?: string; label?: string; enabled?: boolean }[]).map(i => i.type === 'separator' ? '—' : i.label)
   const next = () => (icon.setContextMenu.mock.lastCall[0] as { label?: string; enabled?: boolean; click?: () => void }[])[5]
-  expect(menu()).toEqual(['Recording · Standup', 'Pause recording', 'Stop recording', '—', 'Upcoming in 25 m', '10:30 AM · Launch planning', '—', 'Ask Yogurt', 'Recent', 'Microphone', '—', 'Open Yogurt', 'Settings…', '—', 'Quit Yogurt'])
+  expect(menu()).toEqual(['Recording · Standup', 'Pause recording', 'Stop recording', '—', 'Upcoming in 25 m', '10:30 AM · Launch planning', '—', 'Ask Teardown', 'Recent', 'Microphone', '—', 'Open Teardown', 'Settings…', '—', 'Quit Teardown'])
   expect(next().enabled).toBe(false)
   next().click?.()
   expect(d.event).not.toHaveBeenCalled(); expect(d.newNote).not.toHaveBeenCalled()

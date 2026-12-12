@@ -17,6 +17,14 @@ export function mcpAddress(platform: string, profile: string, id: string): strin
   return platform === 'win32' ? `\\\\.\\pipe\\yogurt-mcp-${id}` : posix.join(profile, 'mcp.sock')
 }
 
+/**
+ * The Mac App Store build: the app group's folder (~/Library/Group Containers/<group>), shared with the sandboxed
+ * helper. home is the person's real home: inside the sandbox HOME is the app's container.
+ */
+export function groupFolder(home: string, group: string): string {
+  return posix.join(home, 'Library', 'Group Containers', group)
+}
+
 /** small files the helper reads, written whole so it never reads half of one */
 export function writeWhole(path: string, text: string) {
   writeFileSync(`${path}.part`, text)

@@ -26,6 +26,9 @@ export const SETTINGS_URL: Record<PermissionKind, string> = {
   screen: 'x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture',
 }
 
+/** Input Monitoring: the Mac App Store build watches Fn and Escape with listen-only taps, which need it */
+export const INPUT_MONITORING_URL = 'x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent'
+
 /**
  * yogurt-mac permissions says: mic as AVFoundation names it (authorized, denied, restricted, notDetermined),
  * systemAudio as TCC's preflight number (0 allowed, 1 denied, 2 not asked), calendar as the helper's calendar-status,
@@ -72,12 +75,19 @@ export function createPermissions(d: { helper: Helper; notifications(): Access |
   /** makes the Mac show its Screen Recording prompt (once) and list Yogurt in System Settings */
   askScreen?: () => Promise<unknown>
   /** Screen Recording was asked for once already (the Mac never says whether it was) */
-  screenAsked?: () => boolean; setScreenAsked?: () => void }) {
+  screenAsked?: () => boolean; setScreenAsked?: () => void
+  /**
+   * the Mac App Store build: no private TCC, so call audio is asked for by starting a tap (yogurt-audio audio-auth) and
+   * its answer can't be read: asked once, it says asked ("Check in Settings"), never granted or denied
+   */
+  store?: { askAudio(): Promise<unknown>; audioAsked(): boolean; setAudioAsked(): void } }) {
   if (d.platform && d.platform !== 'darwin') return offMac(d.platform, d.open, d.micBlocked)
   const status = async (): Promise<PermissionStatus> => {
     let raw: unknown = null
     try { raw = await d.helper(['permissions']) } catch { /* no helper: nothing known */ }
-    return { ...parseStatus(raw, { axAsked: d.axAsked?.() }), notifications: await d.notifications(), screen: readScreen() }
+    const parsed = parseStatus(raw, { axAsked: d.axAsked?.() })
+    if (d.store) parsed.systemAudio = d.store.audioAsked() ? 'asked' : 'unknown'
+    return { ...parsed, notifications: await d.notifications(), screen: readScreen() }
   }
   const readScreen = (): Access => { try { return screenAccess(d.screen?.(), !!d.screenAsked?.()) } catch { return 'unknown' } }
   const askScreen = async () => {
@@ -89,6 +99,11 @@ export function createPermissions(d: { helper: Helper; notifications(): Access |
     async request(kind: PermissionKind): Promise<Access> {
       if (kind === 'notifications') return d.askNotifications().catch(() => 'unknown' as const)
       if (kind === 'screen') { await askScreen(); return readScreen() }
+      if (kind === 'systemAudio' && d.store) {
+        d.store.setAudioAsked()
+        try { await d.store.askAudio() } catch { /* System Settings still lists it */ }
+        return 'asked'
+      }
       try { await d.helper([ASK[kind]]) } catch { return 'unknown' }
       if (kind === 'accessibility') d.setAxAsked?.()
       return (await status())[kind]

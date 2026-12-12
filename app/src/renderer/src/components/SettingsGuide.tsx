@@ -25,13 +25,13 @@ export function SettingsGuide({ kind, onOpenAgain, canRelaunch, art = true }: { 
       {(canRelaunch || kind === 'accessibility' || kind === 'systemAudio') && <details key={kind} className="ob-guide-help">
         <summary>{t('Still not working?')}</summary>
         <div className="ob-guide-help-content">
-        {(kind === 'accessibility' || kind === 'systemAudio') && <p>{t('Not in the list? Click +, then choose Yogurt in Applications.')}</p>}
-        {canRelaunch && <><p>{t('If you turned access on and this stays open, restart Yogurt.')}</p><button data-testid="settings-guide-relaunch" className="workspace-button no-drag" onClick={() => {
+        {(kind === 'accessibility' || kind === 'systemAudio') && <p>{t('Not in the list? Click +, then choose {listed} in Applications.')}</p>}
+        {canRelaunch && <><p>{t('If you turned access on and this stays open, restart {product}.')}</p><button data-testid="settings-guide-relaunch" className="workspace-button no-drag" onClick={() => {
           void window.yogurt.permissions.relaunch().then((ok) => setRelaunchFailed(!ok), () => setRelaunchFailed(true))
-        }}><span>{t('Restart Yogurt')}</span></button></>}
+        }}><span>{t('Restart {product}')}</span></button></>}
       </div>
       </details>}
-      {relaunchFailed && <p role="alert" className="ob-guide-note">{t("Yogurt couldn't reopen. Quit it from the menu bar and open it again.")}</p>}
+      {relaunchFailed && <p role="alert" className="ob-guide-note">{t("{product} couldn't reopen. Quit it from the menu bar and open it again.")}</p>}
     </div>
   )
 }

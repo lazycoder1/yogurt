@@ -4,7 +4,8 @@ import { t } from './i18n'
 export type Dictation = { id: string; text: string; at: number; /** how long the person talked */ ms: number }
 
 export class MissingDictationModel extends Error {}
-export type DictationProblem = 'microphone-blocked' | 'microphone-device' | 'model' | 'read' | 'clipboard'
+/** copied: not a problem, a note: the words are on the clipboard because pasting isn't allowed yet (the store build) */
+export type DictationProblem = 'microphone-blocked' | 'microphone-device' | 'model' | 'read' | 'clipboard' | 'copied'
 
 export type DictationView =
   /** starting: the capsule with its bars at rest while the start sound plays: not listening yet */
@@ -37,7 +38,7 @@ export const DICTATION_SHORTCUTS: Readonly<Record<string, readonly string[]>> = 
   win32: [DEFAULT_SHORTCUT],
 }
 
-/** Dictation runs on Mac and Windows; Linux is not supported */
+/** Dictation runs on Mac and Windows; Linux is not supported. The Mac App Store build too: see canPaste and fnStatus */
 export const dictationAvailable = (platform: string): boolean => platform === 'darwin' || platform === 'win32'
 
 // Stored shortcuts may use native modifier names while the picker uses CommandOrControl.

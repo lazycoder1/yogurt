@@ -1,11 +1,11 @@
 .announcement-slot {
   --announcement-height:256px;--announcement-step:8px;--announcement-surface:var(--bg);
   --announcement-wash:linear-gradient(145deg,color-mix(in srgb,var(--primary) 4%,var(--bg)),color-mix(in srgb,var(--primary) 13%,var(--bg)));
-  --announcement-shadow:0 2px 4px #17171a06,0 8px 20px -8px #17171a26;--announcement-art-shadow:0 3px 12px #17171a0c;
+  --announcement-shadow:var(--shadow-soft);--announcement-art-shadow:var(--shadow-soft);
   position:relative;isolation:isolate;margin-bottom:12px;padding-top:var(--announcement-step);display:flex;flex-direction:column;justify-content:flex-end;
 }
 @media (prefers-color-scheme:dark) {
-  .announcement-slot { --announcement-surface:var(--sidebar-field);--announcement-wash:linear-gradient(145deg,color-mix(in srgb,var(--primary) 8%,var(--sidebar-field)),color-mix(in srgb,var(--primary) 18%,var(--sidebar-field)));--announcement-shadow:0 6px 16px -8px #0006;--announcement-art-shadow:0 3px 12px #0002; }
+  .announcement-slot { --announcement-surface:var(--sidebar-field);--announcement-wash:linear-gradient(145deg,color-mix(in srgb,var(--primary) 8%,var(--sidebar-field)),color-mix(in srgb,var(--primary) 18%,var(--sidebar-field))); }
 }
 .announcement-slot[data-covered=true] { visibility:hidden;pointer-events:none; }
 .announcement-frame { position:relative; }
@@ -14,7 +14,7 @@
 .announcement-copy { display:flex;flex-direction:column;flex:none; }
 .announcement-card h2 { margin-bottom:4px;font-size:13px;line-height:18px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis; }
 .announcement-card p { font-size:12px;line-height:18px;color:var(--muted);text-wrap:pretty;overflow-wrap:anywhere; }
-.announcement-action { align-self:stretch;min-height:30px;margin-top:10px;padding:3px 9px;border:1px solid transparent;border-radius:6px;background:var(--primary);color:var(--primary-ink);font-size:12px;line-height:18px;white-space:nowrap; }
+.announcement-action { align-self:stretch;min-height:30px;margin-top:10px;padding:3px 9px;border:1px solid var(--primary-border);border-radius:8px;background:var(--primary);color:var(--primary-ink);font-size:12px;line-height:18px;white-space:nowrap; }
 .announcement-dismiss { position:absolute;inset-inline-end:7px;top:7px;z-index:1;display:grid;place-items:center;width:24px;height:24px;border-radius:6px;background:transparent;color:var(--muted); }
 .announcement-card button:focus-visible { outline:2px solid var(--focus);outline-offset:2px; }
 @media (hover:hover) { .announcement-dismiss:hover { background:var(--row-hover); }.announcement-action:hover { filter:brightness(.96); } }

@@ -1,3 +1,4 @@
+import { productName } from '../shared/project'
 import { randomBytes, createHash } from 'node:crypto'
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
@@ -10,7 +11,7 @@ export class GranolaDenied extends Refusal {}
 export const accessDenied = () => new GranolaDenied(t("Granola denied access. Choose CSV or ask your workspace admin."))
 export class GranolaReconnect extends Refusal {}
 export const signInAgain = () => new GranolaReconnect(t('Connect Granola again to import your notes.'))
-const badResponse = () => new Refusal(t("Yogurt couldn't read Granola's response. Try again."))
+const badResponse = () => new Refusal(t("{product} couldn't read Granola's response. Try again."))
 
 export type GranolaConnection = { clientId: string; access: string; refresh?: string; expires?: number }
 
@@ -53,7 +54,7 @@ async function loopback(state: string, signal: AbortSignal) {
     let result: ReturnType<typeof granolaCallback>
     try { if (req.method === 'GET' && uri) result = granolaCallback(uri, state, req.url || '/', req.headers.host || '') } catch { /* invalid local request */ }
     res.writeHead(result ? 200 : 404, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'Connection': 'close' })
-    res.end(result ? t('Return to Yogurt.') : '')
+    res.end(result ? t('Return to {product}.') : '')
     if (result) finish(result)
   })
   const close = () => { server.close(); server.closeAllConnections(); finish(null) }
@@ -91,7 +92,7 @@ export async function connectGranola(open: (url: string) => Promise<void>, signa
     const callback = await listen(state, signal)
     try {
       const r = await request(auth.register, { method: 'POST', redirect: 'error', signal, headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ client_name: 'Yogurt', redirect_uris: [callback.uri], grant_types: ['authorization_code', 'refresh_token'],
+        body: JSON.stringify({ client_name: productName, redirect_uris: [callback.uri], grant_types: ['authorization_code', 'refresh_token'],
           response_types: ['code'], token_endpoint_auth_method: 'none', ...(scope && { scope }) }) })
       if (!r.ok) {
         if (scope && r.status === 400 && (await r.json().catch(() => ({}))).error === 'invalid_scope') continue

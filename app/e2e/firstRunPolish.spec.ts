@@ -48,6 +48,7 @@ test('first-run notification stands alone and help stays in a bounded disclosure
       await page.screenshot({ path: info.outputPath(`permission-help-${before ? 'before' : 'after'}-${colorScheme}.png`) })
     }
     await page.getByTestId('step-later').click()
+    await page.getByTestId('teardown-continue').click()
     await expect(page.getByTestId('home')).toBeVisible()
     await page.getByTestId('finish-setup-open').click()
     if (!before) {
@@ -62,7 +63,7 @@ test('first-run notification stands alone and help stays in a bounded disclosure
 test('hiding the checklist ignores repeat clicks and permission reads from before Hide or Undo', async () => {
   test.skip(before, 'Checklist Undo is only in the current build.')
   const dir = mkdtempSync(join(tmpdir(), 'yogurt-checklist-race-'))
-  writeFileSync(join(dir, 'settings.json'), JSON.stringify({ welcomed: true }))
+  writeFileSync(join(dir, 'settings.json'), JSON.stringify({ welcomed: true, teardownSeen: true }))
   const app = await electron.launch({ args: [main], env: { ...process.env, YOGURT_FAKE: '1', YOGURT_FAKE_PERMISSIONS: 'unknown', YOGURT_FAKE_CALENDAR: 'notDetermined', YOGURT_USER_DATA: dir } })
   try {
     const page = await app.firstWindow()
@@ -129,7 +130,7 @@ test('permission help starts collapsed and uses the same secondary action in onb
       await expect(help).not.toHaveAttribute('open', '')
       for (const colorScheme of ['light', 'dark'] as const) {
         await page.emulateMedia({ colorScheme })
-        await expect(page.locator('.ob-switch-on')).toHaveCSS('background-color', 'rgb(111, 0, 255)')
+        await expect(page.locator('.ob-switch-on')).toHaveCSS('background-color', colorScheme === 'dark' ? 'rgb(240, 155, 82)' : 'rgb(240, 145, 58)')
         await expect(page.getByTestId('settings-guide-relaunch')).not.toBeVisible()
         if (surface === 'settings') expect(await help.evaluate(el => {
           const r = el.getBoundingClientRect()
@@ -148,6 +149,7 @@ test('permission help starts collapsed and uses the same secondary action in onb
       }
       if (surface === 'onboarding') {
         await page.getByTestId('step-later').click()
+        await page.getByTestId('teardown-continue').click()
         await expect(page.getByTestId('home')).toBeVisible()
         await expect(page.getByTestId('finish-setup-open')).toHaveAccessibleName('Finish setup')
         await expect(page.getByTestId('finish-setup-open').locator('circle')).toBeVisible()

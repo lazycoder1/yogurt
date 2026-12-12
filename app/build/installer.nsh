@@ -81,7 +81,7 @@ Function modelsPageCreate
   SendMessage $0 ${WM_SETTEXT} 0 "STR:They're big, so pick a drive with space."
   nsDialogs::Create 1018
   Pop $0
-  ${NSD_CreateLabel} 0 0 100% 36u "Yogurt downloads its AI models once, about 5 to 12 GB. Choose where to keep them. A drive with room to spare is best."
+  ${NSD_CreateLabel} 0 0 100% 36u "${PRODUCT_NAME} downloads its AI models once, about 5 to 12 GB. Choose where to keep them. A drive with room to spare is best."
   Pop $0
   ${NSD_CreateDirRequest} 0 44u 76% 13u "$ModelsDir"
   Pop $ModelsField
@@ -93,7 +93,7 @@ FunctionEnd
 
 Function modelsBrowse
   ${NSD_GetText} $ModelsField $0
-  nsDialogs::SelectFolderDialog "Folder for Yogurt's AI models" "$0"
+  nsDialogs::SelectFolderDialog "Folder for ${PRODUCT_NAME}'s AI models" "$0"
   Pop $0
   ${If} $0 != error
     ${NSD_SetText} $ModelsField "$0"
@@ -110,7 +110,7 @@ Function modelsPageLeave
   StrCpy $0 "$ModelsDir"
   Call canWrite
   ${If} $1 != "1"
-    MessageBox MB_ICONEXCLAMATION "Yogurt can't use that folder. Pick another one."
+    MessageBox MB_ICONEXCLAMATION "${PRODUCT_NAME} can't use that folder. Pick another one."
     Abort
   ${EndIf}
   CreateDirectory "$APPDATA\Yogurt"

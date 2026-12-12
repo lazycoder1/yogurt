@@ -1,29 +1,37 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
-import { LoaderCircle } from '../components/Icons'
+import { Keyboard, LoaderCircle, Pencil, Screenshot } from '../components/Icons'
 import type { OnboardingPlan, OnboardingStep, PermissionKind, SetupState } from '../../../shared/types'
 import { screensOf, type OnboardingScreen } from '../../../shared/onboarding'
 import type { GranolaMethod } from '../../../shared/granola'
 import { GranolaMethodPicker, quotaMessage, useGranolaImport } from '../components/GranolaImport'
 import { Wordmark } from '../components/Logo'
-import { GranolaArt, ReadyArt, ScreenArt, WelcomeArt } from '../components/OnboardingArt'
+import { FreezeArt, GranolaArt, ReadyArt, ScreenArt, WelcomeArt } from '../components/OnboardingArt'
 import { SettingsArt } from '../components/SettingsGuide'
 import { CalendarLinkForm } from '../components/CalendarLinkForm'
 import { SetupStatus, transcriptionPhase, transcriptionPercent } from '../components/SetupStatus'
 import { permissionCopy, screenCopy } from '../permissionCopy'
 import { usePermissionFlow } from '../permissionFlow'
 import { t } from '../../../shared/i18n'
+import { FREEZE_SHORTCUT } from '../../../shared/teardown'
+import { shortcutLabel } from '../../../shared/dictation'
+import { settingsRoute } from '../../../shared/routes'
+import { onMac } from '../keys'
 
 /**
  * First run: one welcome screen, then one screen per idea still to ask (the mic and the call audio share one), each
  * with a picture of what it does. Every one can be put off ("Not now"); home's Finish setup and Settings have them
- * again. Then the download, if it isn't done yet. The models keep downloading in the background the whole time.
+ * again. Then how Teardown works (once; people set up before it existed see only that), then the download, if it isn't
+ * done yet. The models keep downloading in the background the whole time.
+ * onDone(route): a route to open once the workspace shows (the Teardown screen's link to Settings → AI apps).
  */
-export function Onboarding({ state, plan, onDone }: { state: SetupState; plan: OnboardingPlan; onDone(): void }) {
+export function Onboarding({ state, plan, onDone }: { state: SetupState; plan: OnboardingPlan; onDone(route?: string): void }) {
   const screens = useMemo(() => screensOf(plan.steps), [plan])
-  const [stage, setStage] = useState<'intro' | 'steps' | 'granola' | 'progress'>(plan.intro ? 'intro' : screens.length ? 'steps' : plan.granola ? 'granola' : 'progress')
+  const [stage, setStage] = useState<'intro' | 'steps' | 'granola' | 'teardown' | 'progress'>(plan.intro ? 'intro' : screens.length ? 'steps' : plan.granola ? 'granola' : plan.teardown ? 'teardown' : 'progress')
   const [i, setI] = useState(0)
-  const finish = () => { setStage('progress'); void window.yogurt.onboarding.done().finally(onDone) }
-  const afterPermissions = () => plan.granola ? setStage('granola') : finish()
+  const finish = (route?: string) => { setStage('progress'); void window.yogurt.onboarding.done().finally(() => onDone(route)) }
+  const afterGranola = () => plan.teardown ? setStage('teardown') : finish()
+  const afterPermissions = () => plan.granola ? setStage('granola') : afterGranola()
+  const teardownDone = (route?: string) => { void window.yogurt.onboarding.teardownSeen(); finish(route) }
   const introDone = () => {
     void window.yogurt.onboarding.introSeen()
     if (screens.length) setStage('steps'); else afterPermissions()
@@ -32,14 +40,16 @@ export function Onboarding({ state, plan, onDone }: { state: SetupState; plan: O
   const screen = screens[i]
   // the welcome counts as the first step, so the bar shows how much is left from the start
   const first = plan.intro ? 1 : 0
-  const progress = { n: stage === 'intro' ? 0 : first + (stage === 'granola' ? screens.length : i), total: first + screens.length + Number(!!plan.granola) }
+  const n = stage === 'intro' ? 0 : first + (stage === 'granola' ? screens.length : stage === 'teardown' ? screens.length + Number(!!plan.granola) : i)
+  const progress = { n, total: first + screens.length + Number(!!plan.granola) + Number(!!plan.teardown) }
   return (
     <div data-testid="onboarding" data-phase={state.phase} data-stage={stage} className="setup-screen">
       {stage === 'intro' ? <Welcome state={state} progress={progress} onDone={introDone} />
         : stage === 'steps' && screen ? (screen.id === 'calendar' && window.yogurt.capabilities.calendarLink
           ? <CalendarLinkScreen key={screen.id} state={state} progress={progress} onNext={next} />
           : <PermissionScreen key={screen.id} screen={screen} state={state} progress={progress} onNext={next} />)
-          : stage === 'granola' ? <GranolaStep state={state} progress={progress} onNext={() => { void window.yogurt.granola.dismiss().finally(finish) }} />
+          : stage === 'granola' ? <GranolaStep state={state} progress={progress} onNext={() => { void window.yogurt.granola.dismiss().finally(afterGranola) }} />
+          : stage === 'teardown' ? <HowItWorks state={state} progress={progress.total > 1 ? progress : undefined} onDone={teardownDone} />
           : <Ready state={state} />}
     </div>
   )
@@ -52,8 +62,8 @@ type Progress = { n: number; total: number }
  * buttons sit in the same place on every screen; the note under the buttons has its own room so nothing moves.
  * motionKey: a change fades the words in again; its part before ":" does the same for the picture.
  */
-function Layout({ testId, step, kind, motionKey, art, artLabel, title, text, chooser, textTestId = 'step-reason', actions, note, progress, state }: {
-  testId: string; step?: string; kind?: string; motionKey: string; art: ReactNode; artLabel?: string; title: string; text: string; chooser?: ReactNode; textTestId?: string
+function Layout({ testId, step, kind, motionKey, art, artLabel, title, text, chooser, extra, textTestId = 'step-reason', actions, note, progress, state }: {
+  testId: string; step?: string; kind?: string; motionKey: string; art: ReactNode; artLabel?: string; title: string; text: string; chooser?: ReactNode; extra?: ReactNode; textTestId?: string
   actions: ReactNode; note?: ReactNode; progress?: Progress; state?: SetupState
 }) {
   return (
@@ -66,6 +76,7 @@ function Layout({ testId, step, kind, motionKey, art, artLabel, title, text, cho
             <h1 data-testid="step-title" className="ob-title"><span>{title}</span></h1>
             {chooser}
             <p id="step-reason" data-testid={textTestId} className="ob-text">{text}</p>
+            {extra}
             <div className="ob-actions">{actions}</div>
             <div className="ob-note-slot">{note}</div>
           </div>
@@ -112,7 +123,7 @@ function GranolaStep({ state, progress, onNext }: { state: SetupState; progress:
   const selectingKey = picking && method === 'key' && !status?.hasKey
   const background = t("You can continue setup and track progress in Settings.")
   let title = t('Bring your notes from Granola')
-  let text = t("Sign in to Granola and Yogurt brings in your meetings.")
+  let text = t("Sign in to Granola and {product} brings in your meetings.")
   if (method === 'csv') text = t("Works on any Granola plan. In Granola, open Settings → Profile → Generate CSV, then choose the file Granola emails you.")
   if (method === 'key') text = t("For Granola Business and Enterprise. In Granola, open Settings → Connectors → API keys and create a key.")
   if (found && !result) text = t('{count} meetings', { count: found })
@@ -123,7 +134,7 @@ function GranolaStep({ state, progress, onNext }: { state: SetupState; progress:
   else if (phase === 'importing') { title = t('Importing…'); text = background }
   else if (problem) { title = t("Couldn't import notes"); text = problem }
   else if (matching && status.stopped) { title = t('Import cancelled.'); text = background }
-  else if (matching && status.cancelled) { title = t('Sign-in cancelled.'); text = t("Sign in to Granola and Yogurt brings in your meetings.") }
+  else if (matching && status.cancelled) { title = t('Sign-in cancelled.'); text = t("Sign in to Granola and {product} brings in your meetings.") }
   else if (done) {
     title = result?.total ? (result.failures.length ? t("Couldn't import notes") : t('All set')) : t('No meetings')
     text = result?.total ? t('Open Meetings to read your notes.') : t('No meetings found in Granola.')
@@ -187,6 +198,37 @@ function Welcome({ state, progress, onDone }: { state: SetupState; progress: Pro
 }
 
 /**
+ * How Teardown works: the three ways in (the freeze shortcut, the button on the minimized recording pill), then mark up
+ * and save into the transcript; and that AI apps can read it all once allowed in Settings → AI apps. The shortcut is
+ * shown from FREEZE_SHORTCUT, the way the pill's own tooltip shows it.
+ */
+function HowItWorks({ state, progress, onDone }: { state: SetupState; progress?: Progress; onDone(route?: string): void }) {
+  const primary = useRef<HTMLButtonElement>(null)
+  useFocus(primary, [])
+  const keys = shortcutLabel(FREEZE_SHORTCUT, onMac())
+  return (
+    <Layout
+      testId="teardown-intro" step="teardown" motionKey="teardown" art={<FreezeArt />} progress={progress} state={state}
+      title={t('Freeze, mark up, save')}
+      text={t('During a recording, freeze your screen to point at what you mean. What you mark up is saved in the meeting’s transcript.')}
+      extra={<ol data-testid="teardown-ways" className="ob-how">
+        <li data-testid="teardown-way-shortcut"><span className="ob-how-icon"><Keyboard size={15} aria-hidden="true" /></span>
+          <span>{t('Press {keys} during a recording', { keys: '\u0000' }).split('\u0000').flatMap((part, k) => k ? [<kbd key={k} dir="ltr" data-testid="teardown-keys">{keys}</kbd>, part] : [part])}</span></li>
+        <li data-testid="teardown-way-pill"><span className="ob-how-icon"><Screenshot size={15} aria-hidden="true" /></span>
+          <span>{t('Or click the screenshot button on the minimized recording pill')}</span></li>
+        <li data-testid="teardown-way-save"><span className="ob-how-icon"><Pencil size={15} aria-hidden="true" /></span>
+          <span>{t('Mark it up and save: the capture lands in the transcript')}</span></li>
+      </ol>}
+      actions={<button ref={primary} data-testid="teardown-continue" onClick={() => onDone()} className="ob-button primary no-drag">{t('Continue')}</button>}
+      note={window.yogurt.capabilities?.aiApps !== false && <div className="ob-note" data-testid="teardown-ai-apps">
+        <p className="ob-note-line">{t('AI apps can read your transcripts and captures once you turn them on in Settings → AI apps.')}</p>
+        <button data-testid="teardown-open-ai-apps" className="text-action no-drag" onClick={() => onDone(settingsRoute('connections'))}>{t('Open AI apps settings')}</button>
+      </div>}
+    />
+  )
+}
+
+/**
  * Windows and Linux: the calendar screen asks for a calendar link instead of a permission, with the very form Settings
  * shows (CalendarLinkForm), so the steps for Google and Outlook are written once.
  */
@@ -238,7 +280,7 @@ function Ask({ screen, step, leaving, state, progress, onOn, onLater }: {
   const label = back ? t('Continue') : away || denied ? t('Open System Settings') : t('Allow')
   const note = away ? <GuideNote kind={kind} />
     : flow.phase === 'failed' ? <p data-testid="step-access-status" role="status" className="ob-note">{t("Couldn't check access. Try again.")}</p>
-      : flow.phase === 'idle' && denied ? <p data-testid="step-access-status" role="status" className="ob-note">{t('This was turned off before, so only System Settings can turn it on. Yogurt shows you where.')}</p>
+      : flow.phase === 'idle' && denied ? <p data-testid="step-access-status" role="status" className="ob-note">{t('This was turned off before, so only System Settings can turn it on. {product} shows you where.')}</p>
         : null
   // the picture changes only when there is a new thing to show: System Settings, or the screen's own drawing
   const art = away ? <SettingsArt kind={kind} /> : <ScreenArt kind={kind} />
@@ -246,7 +288,7 @@ function Ask({ screen, step, leaving, state, progress, onOn, onLater }: {
     <Layout
       testId="onboarding-step" step={screen.id} kind={kind} motionKey={away ? `${screen.id}-away` : screen.id}
       art={art} progress={progress} state={state} note={note}
-      title={away ? t('Turn on Yogurt in System Settings') : back ? t('All set') : sc.title}
+      title={away ? t('Turn on {listed} in System Settings') : back ? t('All set') : sc.title}
       text={away ? c.where : back ? t('{name} is on. You can change this any time in Settings.', { name: c.name }) : sc.text}
       actions={<>
         <button ref={primary} data-testid="step-allow" aria-describedby="step-reason" disabled={busy}
@@ -268,14 +310,14 @@ function GuideNote({ kind }: { kind: PermissionKind }) {
       <details key={kind} className="ob-guide-help">
         <summary>{t('Still not working?')}</summary>
         <div className="ob-guide-help-content">
-        {(kind === 'accessibility' || kind === 'systemAudio') && <p>{t('Not in the list? Click +, then choose Yogurt in Applications.')}</p>}
-        <p>{t('If you turned access on and this stays open, restart Yogurt.')}</p>
+        {(kind === 'accessibility' || kind === 'systemAudio') && <p>{t('Not in the list? Click +, then choose {listed} in Applications.')}</p>}
+        <p>{t('If you turned access on and this stays open, restart {product}.')}</p>
         <button data-testid="settings-guide-relaunch" className="workspace-button no-drag" onClick={() => {
           void window.yogurt.permissions.relaunch().then((ok) => setFailed(!ok), () => setFailed(true))
-        }}>{t('Restart Yogurt')}</button>
+        }}>{t('Restart {product}')}</button>
       </div>
       </details>
-      {failed && <p role="alert" className="ob-note-line ob-note-error">{t("Yogurt couldn't reopen. Quit it from the menu bar and open it again.")}</p>}
+      {failed && <p role="alert" className="ob-note-line ob-note-error">{t("{product} couldn't reopen. Quit it from the menu bar and open it again.")}</p>}
     </div>
   )
 }

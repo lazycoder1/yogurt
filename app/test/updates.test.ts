@@ -9,6 +9,8 @@ it('an installed Yogurt looks for new versions', () => {
 
 it('never while developing, testing, or on a separate profile', () => {
   expect(updatesOn({ ...installed, packaged: false })).toBe(false)
+  // the Mac App Store build: the store updates it
+  expect(updatesOn({ ...installed, store: true })).toBe(false)
   expect(updatesOn({ ...installed, fake: true })).toBe(false)
   expect(updatesOn({ ...installed, profile: true })).toBe(false)
 })

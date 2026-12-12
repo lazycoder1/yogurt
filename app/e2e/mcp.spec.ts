@@ -1,3 +1,4 @@
+import { mcpServerName } from '../src/shared/project'
 import { openFromCorner } from './cornerNavigation'
 import { _electron as electron, expect, test, type ElectronApplication } from '@playwright/test'
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
@@ -40,7 +41,7 @@ test('an AI app on this Mac reads meetings through yogurt-mcp only once Settings
     await expect(page.getByTestId('home')).toBeVisible()
     await fake(app, 'manyMeetings', { n: 2, clean: true })
     const hello = await ai.ask('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'Test client', version: '1' } })
-    expect(hello.result.serverInfo!.name).toBe('yogurt')
+    expect(hello.result.serverInfo!.name).toBe(mcpServerName)
     // off by default: nothing is read
     const off = await ai.tool('list_meetings')
     expect(off.isError).toBe(true)

@@ -60,7 +60,7 @@ it.each([
   ['clipboard', 'Couldn’t copy. Try again.'],
   ['microphone-blocked', 'Allow microphone access to dictate.'],
   ['microphone-device', 'Check your microphone and try again.'],
-  ['model', 'Finish speech model setup in Yogurt.'],
+  ['model', 'Finish speech model setup in Teardown.'],
   ['read', "Couldn't hear that. Try again."],
 ] as const)('keeps the recovery message for %s', (problem, message) => {
   const html = pill({ state: 'error', problem, maxWidth: 320 })

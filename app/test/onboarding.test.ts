@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bootHoldMs, BOOT, firstRunPlan, isEssential, missing, nudge, screensOf, viaSystemSettings } from '../src/shared/onboarding'
+import { bootHoldMs, BOOT, firstRunPlan, isEssential, missing, nudge, screensOf, viaSystemSettings, welcomedPlan } from '../src/shared/onboarding'
 import { capabilities, supportedKinds } from '../src/shared/platform'
 import type { PermissionStatus } from '../src/shared/types'
 
@@ -7,7 +7,7 @@ const all = (a: PermissionStatus[keyof PermissionStatus]): PermissionStatus => (
 
 describe('first run', () => {
   it('offers Granola once on a used computer, even if all permissions are already granted', () => {
-    const base = { ask: true, welcomed: false, introSeen: true, status: all('granted'), granola: true }
+    const base = { ask: true, welcomed: false, introSeen: true, teardownSeen: true, status: all('granted'), granola: true }
     expect(firstRunPlan(base)).toEqual({ intro: false, steps: [], granola: true })
     expect(firstRunPlan({ ...base, welcomed: true }).granola).toBeUndefined()
     expect(firstRunPlan({ ...base, granola: false }).granola).toBeUndefined()
@@ -15,16 +15,28 @@ describe('first run', () => {
   it('a new Mac: the intro, then one step per permission, in order, and no open-at-login step', () => {
     const plan = firstRunPlan({ ask: true, welcomed: false, introSeen: false, status: all('unknown') })
     expect(plan.intro).toBe(true)
-    expect(plan.steps.map((s) => s.kind)).toEqual(['mic', 'systemAudio', 'calendar', 'notifications', 'accessibility'])
+    expect(plan.steps.map((s) => s.kind)).toEqual(['mic', 'systemAudio', 'calendar', 'notifications', 'accessibility', 'screen'])
+    expect(plan.teardown).toBe(true)
     expect(plan.steps.every((s) => s.status === 'unknown')).toBe(true)
   })
   it('skips what is on, asked already or decided by an organisation; denied ones stay (System Settings)', () => {
     const plan = firstRunPlan({ ask: true, welcomed: false, introSeen: false, status: { mic: 'granted', systemAudio: 'denied', calendar: 'restricted', notifications: 'asked', accessibility: 'unknown', screen: 'unknown' } })
-    expect(plan.steps).toEqual([{ kind: 'systemAudio', status: 'denied' }, { kind: 'accessibility', status: 'unknown' }])
+    expect(plan.steps).toEqual([{ kind: 'systemAudio', status: 'denied' }, { kind: 'accessibility', status: 'unknown' }, { kind: 'screen', status: 'unknown' }])
   })
   it('nothing after it was shown once, or when this run may not ask', () => {
-    expect(firstRunPlan({ ask: true, welcomed: true, introSeen: true, status: all('unknown') })).toEqual({ intro: false, steps: [] })
+    expect(firstRunPlan({ ask: true, welcomed: true, introSeen: true, teardownSeen: true, status: all('unknown') })).toEqual({ intro: false, steps: [] })
     expect(firstRunPlan({ ask: false, welcomed: false, introSeen: false, status: all('unknown') })).toEqual({ intro: false, steps: [] })
+  })
+  it('someone set up before Teardown existed sees only its screen, once, and is asked nothing again', () => {
+    const before = firstRunPlan({ ask: true, welcomed: true, introSeen: true, status: all('unknown') })
+    expect(before).toEqual({ intro: false, steps: [], teardown: true })
+    expect(welcomedPlan(false)).toEqual(before)
+    expect(firstRunPlan({ ask: true, welcomed: true, introSeen: true, teardownSeen: true, status: all('unknown') })).toEqual(welcomedPlan(true))
+    expect(welcomedPlan(true)).toEqual({ intro: false, steps: [] })
+  })
+  it('the Teardown screen comes once in the first run, even if the app reopens before setup ends', () => {
+    expect(firstRunPlan({ ask: true, welcomed: false, introSeen: true, status: all('granted') })).toEqual({ intro: false, steps: [], teardown: true })
+    expect(firstRunPlan({ ask: true, welcomed: false, introSeen: true, teardownSeen: true, status: all('granted') })).toEqual({ intro: false, steps: [] })
   })
   it('the intro once: reopened halfway through (say, after a restart for a permission), it goes on with the permissions', () => {
     const plan = firstRunPlan({ ask: true, welcomed: false, introSeen: true, status: { ...all('unknown'), mic: 'granted' } })
@@ -37,21 +49,22 @@ describe('first-run screens', () => {
   it('the mic and call audio share one screen (both hear the call); the rest get one each, in order', () => {
     const plan = firstRunPlan({ ask: true, welcomed: false, introSeen: false, status: all('unknown') })
     expect(screensOf(plan.steps).map((s) => [s.id, s.steps.map((x) => x.kind)])).toEqual([
-      ['record', ['mic', 'systemAudio']], ['calendar', ['calendar']], ['notifications', ['notifications']], ['accessibility', ['accessibility']],
+      ['record', ['mic', 'systemAudio']], ['freeze', ['screen']], ['calendar', ['calendar']], ['notifications', ['notifications']], ['accessibility', ['accessibility']],
     ])
   })
   it('a screen with nothing left to ask is left out; one with half of it left asks only that half', () => {
     const plan = firstRunPlan({ ask: true, welcomed: false, introSeen: false, status: { ...all('granted'), systemAudio: 'denied', accessibility: 'unknown' } })
     const screens = screensOf(plan.steps)
     expect(screens.map((s) => s.id)).toEqual(['record', 'accessibility'])
+    // Screen Recording on already: no freeze screen
     expect(screens[0].kinds).toEqual(['mic', 'systemAudio'])
     expect(screens[0].steps).toEqual([{ kind: 'systemAudio', status: 'denied' }])
   })
 })
 
 describe('what is essential', () => {
-  it('recording needs the mic and the call audio; the rest makes it better', () => {
-    expect(['mic', 'systemAudio'].every((k) => isEssential(k as never))).toBe(true)
+  it('recording needs the mic and the call audio, the freeze needs Screen Recording; the rest makes it better', () => {
+    expect(['mic', 'systemAudio', 'screen'].every((k) => isEssential(k as never))).toBe(true)
     expect(['calendar', 'notifications', 'accessibility'].some((k) => isEssential(k as never))).toBe(false)
   })
   it('only System Settings can turn on Accessibility, or anything turned off before', () => {
@@ -67,6 +80,7 @@ describe('the Finish setup nudge', () => {
     const st: PermissionStatus = { mic: 'granted', systemAudio: 'unknown', calendar: 'denied', notifications: 'asked', accessibility: 'unknown', screen: 'unknown' }
     expect(missing(st)).toEqual([
       { kind: 'systemAudio', status: 'unknown', essential: true },
+      { kind: 'screen', status: 'unknown', essential: true },
       { kind: 'accessibility', status: 'unknown', essential: false },
     ])
     expect(missing({ ...all('granted'), calendar: 'restricted' })).toEqual([])
@@ -81,7 +95,16 @@ describe('the Finish setup nudge', () => {
       expect(nudge(st, [])).toEqual([])
       expect(nudge(st, ['calendar'])).toEqual([])
     }
-    expect(missing(all('unknown')).map(m => m.kind)).toEqual(['mic', 'systemAudio', 'notifications', 'accessibility'])
+    expect(missing(all('unknown')).map(m => m.kind)).toEqual(['mic', 'systemAudio', 'screen', 'notifications', 'accessibility'])
+  })
+  it('Screen Recording, when off, is listed with the essential ones, and can be put away like them', () => {
+    const st: PermissionStatus = { ...all('granted'), screen: 'unknown', notifications: 'unknown' }
+    expect(missing(st)).toEqual([{ kind: 'screen', status: 'unknown', essential: true }, { kind: 'notifications', status: 'unknown', essential: false }])
+    expect(nudge(st, ['screen', 'notifications'])).toEqual([])
+  })
+  it('a skipped freeze screen leaves the rest of the run as it was', () => {
+    const plan = firstRunPlan({ ask: true, welcomed: false, introSeen: true, teardownSeen: true, status: { ...all('granted'), screen: 'unknown', accessibility: 'unknown' } })
+    expect(screensOf(plan.steps).map((s) => s.id)).toEqual(['freeze', 'accessibility'])
   })
   it('stays away once dismissed, and comes back only when something new is missing', () => {
     const st: PermissionStatus = { ...all('granted'), calendar: 'unknown', accessibility: 'unknown' }

@@ -48,7 +48,8 @@ it('reflects native fullscreen state on the document without exposing window con
 it('the sidebar and page reach the top edge without a full-width chrome rule', () => {
   const css = readFileSync(new URL('../src/renderer/src/workspace.css', import.meta.url), 'utf8')
   expect(css).toMatch(/\.workspace-sidebar \{[^}]*inset-block:0;/)
-  expect(css).toContain('--reading-surface:var(--bg)')
+  // the reading surface is the card, inset as a panel on the chrome (the Sundial theme)
+  expect(css).toContain('--reading-surface:var(--card)')
   expect(css.match(/\.workspace-drag-region \{[^}]*\}/)?.[0]).not.toContain('border')
   expect(css).not.toContain('linear-gradient(var(--chrome) 0 52px')
 })

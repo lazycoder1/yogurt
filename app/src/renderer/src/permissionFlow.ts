@@ -53,6 +53,8 @@ export function usePermissionFlow(kind: PermissionKind, initial: Access | undefi
       const st = await window.yogurt.permissions.request(kind)
       setStatus(st)
       if (on(st)) { setPhase('idle'); done?.(); return }
+      // Screen Recording: the Mac's prompt only points at System Settings (it is turned on there), so go there with it
+      if (kind === 'screen' && st === 'denied') return openSettings()
       // said no in the Mac's prompt: from now on only System Settings turns it on
       setPhase(st === 'unknown' ? 'failed' : 'idle')
     } catch { setPhase('failed') }

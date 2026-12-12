@@ -4,6 +4,12 @@ import { mkdtempSync, readFileSync } from 'node:fs'
 import { createServer, type Server } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+/** a theme token as the page computes it (color-mix() tokens come back as color(srgb …), not rgb()) */
+const token = (page: import('@playwright/test').Page, name: string) => page.evaluate((name) => {
+  const probe = document.createElement('div'); probe.style.background = `var(${name})`; (document.querySelector('.workspace') ?? document.body).appendChild(probe)
+  const value = getComputedStyle(probe).backgroundColor; probe.remove(); return value
+}, name)
+
 
 // @everywhere: Windows and Linux connect their calendar with a private calendar address (iCal), in Settings and in the
 // first run, with one form. A made-up feed is served on this computer; YOGURT_FAKE_PLATFORM shows Windows' screens.
@@ -38,8 +44,8 @@ test('@everywhere on win32: the agenda sends you to Settings, a calendar link co
     for (const colorScheme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme })
       const selected = form.getByRole('tab', { selected: true })
-      await expect(selected).toHaveCSS('background-color', colorScheme === 'dark' ? 'rgb(59, 59, 62)' : 'rgb(228, 228, 231)')
-      await expect(selected).toHaveCSS('color', colorScheme === 'dark' ? 'rgb(231, 230, 235)' : 'rgb(41, 41, 44)')
+      await expect(selected).toHaveCSS('background-color', await token(page, '--control-hover'))
+      await expect(selected).toHaveCSS('color', colorScheme === 'dark' ? 'rgb(249, 243, 231)' : 'rgb(33, 30, 25)')
     }
     await expect(form.getByTestId('calendar-link-open')).toHaveAttribute('href', /outlook\.office\.com/)
     // a page that isn't a calendar says so, and nothing is connected

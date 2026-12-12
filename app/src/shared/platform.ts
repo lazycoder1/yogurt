@@ -22,13 +22,32 @@ export type Capabilities = {
    * helper for it yet (their media sessions, MPRIS): nothing is paused there
    */
   mediaPause: boolean
+  /**
+   * the Mac App Store / TestFlight build (Electron's mas build, process.mas): sandboxed. Only what the sandbox can't do
+   * is off: names in calls (it refuses Accessibility's server) and the updater (TestFlight updates the app).
+   * build/mas/README.md has the list.
+   */
+  store: boolean
+  /** typing with your voice into other apps. The store build pastes with the sandbox's own "post events" permission,
+   * and copies (the person presses ⌘V) until it is allowed */
+  dictation: boolean
+  /** AI apps reaching the meetings through yogurt-mcp and its socket. The store build too: its socket is in the app group's folder */
+  aiApps: boolean
+  /** a copy of each meeting kept in a folder of the person's. The store build keeps the folder through a security-scoped bookmark */
+  autoExport: boolean
 }
 
-export function capabilities(platform: string): Capabilities {
+export function capabilities(platform: string, store = false): Capabilities {
   const mac = platform === 'darwin'
   // Linux reads call names through AT-SPI, Windows through UI Automation (yogurt-system call-watch), the same WatchLine JSON as the Mac
-  return { calendar: true, calendarLink: !mac, callNames: mac || platform === 'linux' || platform === 'win32', permissionPrompts: mac, mediaPause: mac }
+  // the store build: reading other apps' windows (names in calls) isn't open to a sandboxed app: the sandbox refuses
+  // Accessibility's server (mach-lookup com.apple.axserver, seen on 2026-12-12), so there is nothing to ask for
+  return { calendar: true, calendarLink: !mac, callNames: !store && (mac || platform === 'linux' || platform === 'win32'), permissionPrompts: mac, mediaPause: mac,
+    store, dictation: true, aiApps: true, autoExport: true }
 }
+
+/** Electron's Mac App Store build (process.mas); false in tests and on other builds */
+export const storeBuild = (): boolean => typeof process !== 'undefined' && !!(process as { mas?: boolean }).mas
 
 /** permission kinds Windows has a Settings page for (main/permissions.ts WINDOWS_SETTINGS has their links) */
 const WINDOWS_PAGES: ReadonlySet<PermissionKind> = new Set(['mic', 'systemAudio', 'notifications'])

@@ -1,3 +1,5 @@
+import { listedName, productName } from './project'
+
 /**
  * The interface in the user's language. English text is the key: t('New conversation') looks it up in the
  * language's table and falls back to the English. Tables live in shared/locales/<id>.json; en.json
@@ -7,6 +9,8 @@ export type Locale = { id: string; name: string; english: string; rtl?: boolean 
 export type Entry = string | Partial<Record<Intl.LDMLPluralRule, string>>
 export type Table = Record<string, Entry>
 export type Vars = Record<string, string | number>
+/** Every sentence that names the app says {product} (or {listed}, where it names what System Settings lists): filled in here */
+const NAMES: Vars = { product: productName, listed: listedName }
 
 /** The languages dictation knows, and the other big ones. English first, then by English name */
 export const LOCALES: Locale[] = [
@@ -76,10 +80,11 @@ export function translate(source: Record<string, Table>, lang: string, text: str
     const n = typeof vars?.count === 'number' ? vars.count : 0
     entry = entry[new Intl.PluralRules(lang).select(n)] ?? entry.other ?? text
   }
-  if (!vars) return entry
-  return entry.replace(/\{(\w+)\}/g, (all, k: string) => {
-    const v = vars[k]
-    return v === undefined ? all : typeof v === 'number' ? new Intl.NumberFormat(lang).format(v) : v
+  if (!entry.includes('{')) return entry
+  const all = vars ? { ...NAMES, ...vars } : NAMES
+  return entry.replace(/\{(\w+)\}/g, (blank, k: string) => {
+    const v = all[k]
+    return v === undefined ? blank : typeof v === 'number' ? new Intl.NumberFormat(lang).format(v) : v
   })
 }
 

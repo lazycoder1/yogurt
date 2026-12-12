@@ -25,7 +25,8 @@ test('@everywhere the search palette follows appearance and transparency prefere
       await media({ 'prefers-color-scheme': theme })
       await expect(palette).toHaveCSS('backdrop-filter', /^blur\(22px\) saturate\((?:1\.065|106\.5%)\)$/)
       const [red, , , alpha] = await palette.evaluate(backgroundPixel)
-      expect(Math.abs(red - (theme === 'light' ? 255 : 41))).toBeLessThanOrEqual(1)
+      // --float: white in light, the warm #312E28 in dark
+      expect(Math.abs(red - (theme === 'light' ? 255 : 49))).toBeLessThanOrEqual(1)
       expect(Math.abs(alpha - 255 * tint)).toBeLessThanOrEqual(1)
     }
     for (const [name, value] of [['prefers-reduced-transparency', 'reduce'], ['prefers-contrast', 'more'], ['forced-colors', 'active']]) {
@@ -44,7 +45,7 @@ for (const platform of ['win32', 'linux']) {
     try {
       const page = await app.firstWindow()
       await expect(page.getByTestId('home')).toBeVisible({ timeout: 15_000 })
-      expect(await page.evaluate(() => window.yogurt.capabilities)).toEqual({ calendar: true, calendarLink: true, callNames: names, permissionPrompts: false, mediaPause: false })
+      expect(await page.evaluate(() => window.yogurt.capabilities)).toEqual({ calendar: true, calendarLink: true, callNames: names, permissionPrompts: false, mediaPause: false, store: false, dictation: true, aiApps: true, autoExport: true })
       await expect(page.getByRole('complementary', { name: 'Agenda' })).toBeVisible()
       await openFromCorner(page, 'settings-open', 'recording')
       await expect(page.getByTestId('settings')).toBeVisible()
@@ -71,6 +72,7 @@ for (const platform of ['win32', 'linux']) {
       const calendar = page.locator('[data-testid="onboarding-step"][data-step="calendar"]')
       await expect(calendar).toBeVisible({ timeout: 15_000 })
       await calendar.getByTestId('step-later').click()
+      await page.getByTestId('teardown-continue').click()
       await expect(page.getByTestId('home')).toBeVisible({ timeout: 15_000 })
       await expect(page.getByTestId('onboarding-step')).toHaveCount(0)
     } finally { await app.close() }
@@ -82,10 +84,11 @@ test('@everywhere a Mac keeps the agenda and every permission', async () => {
   try {
     const page = await app.firstWindow()
     await expect(page.getByTestId('home')).toBeVisible({ timeout: 15_000 })
-    expect(await page.evaluate(() => window.yogurt.capabilities)).toEqual({ calendar: true, calendarLink: false, callNames: true, permissionPrompts: true, mediaPause: true })
+    expect(await page.evaluate(() => window.yogurt.capabilities)).toEqual({ calendar: true, calendarLink: false, callNames: true, permissionPrompts: true, mediaPause: true, store: false, dictation: true, aiApps: true, autoExport: true })
     await expect(page.getByRole('complementary', { name: 'Agenda' })).toBeVisible()
     await openFromCorner(page, 'settings-open', 'recording')
-    await expect(page.getByTestId('permission-row')).toHaveCount(3)
+    // mic, call audio, names from calls, screen freeze
+    await expect(page.getByTestId('permission-row')).toHaveCount(4)
     await page.getByTestId('settings-nav-notifications').click()
     await expect(page.getByTestId('permission-row')).toHaveCount(1)
     await page.getByTestId('settings-nav-connections').click()

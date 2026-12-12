@@ -183,6 +183,12 @@ func micStatus() -> String {
   }
 }
 /** Recording the computer's sound (Core Audio taps): TCC's own answer, 0 allowed, 1 denied, 2 not asked */
+#if MAS
+// The App Store build calls no private API (TCC.framework): nothing tells it the answer, so it is always 2 here. The
+// first recording's tap shows the system's prompt (yogurt-audio audio-auth asks for it ahead).
+func audioCapturePermission() -> Int { 2 }
+func requestAudioCapture() {}
+#else
 let tcc = dlopen("/System/Library/PrivateFrameworks/TCC.framework/Versions/A/TCC", RTLD_NOW)
 func audioCapturePermission() -> Int {
   typealias Preflight = @convention(c) (CFString, CFDictionary?) -> Int
@@ -195,6 +201,28 @@ func requestAudioCapture() {
   let done = DispatchSemaphore(value: 0)
   unsafeBitCast(sym, to: Request.self)("kTCCServiceAudioCapture" as CFString, nil) { _ in done.signal() }
   _ = done.wait(timeout: .now() + 120)
+}
+#endif
+
+/**
+ * May Yogurt press keys in other apps (dictation's paste)? The Developer ID build has Accessibility. The App Store build
+ * is sandboxed: the sandbox refuses Accessibility's server (com.apple.axserver), so it asks for the narrower "post
+ * events" permission (CGRequestPostEventAccess), which System Settings lists under Accessibility too.
+ */
+func canPostKeys() -> Bool {
+  #if MAS
+  return CGPreflightPostEventAccess()
+  #else
+  return AXIsProcessTrusted()
+  #endif
+}
+/** May Yogurt watch keys (Fn, a right-side modifier, Escape)? The App Store build watches without taking (listen-only taps): Input Monitoring */
+func canWatchKeys() -> Bool {
+  #if MAS
+  return CGPreflightListenEventAccess()
+  #else
+  return AXIsProcessTrusted()
+  #endif
 }
 
 // MARK: music
@@ -502,12 +530,17 @@ func missedWindows(_ app: AXUIElement, _ pid: pid_t) -> (windows: [[String: Any]
 /// The window number behind an accessibility window: private, but stable for years and used by window managers. Only
 /// windows of the current desktop are listed by accessibility, so this is how a call window on another one is told apart
 /// from one that closed.
+#if MAS
+// the App Store build: no private API, and names in calls are off there anyway (the sandbox refuses Accessibility)
+func windowNumber(_ w: AXUIElement) -> CGWindowID? { nil }
+#else
 @_silgen_name("_AXUIElementGetWindow")
 func _AXUIElementGetWindow(_ element: AXUIElement, _ id: UnsafeMutablePointer<CGWindowID>) -> AXError
 func windowNumber(_ w: AXUIElement) -> CGWindowID? {
   var id: CGWindowID = 0
   return _AXUIElementGetWindow(w, &id) == .success && id != 0 ? id : nil
 }
+#endif
 /// the window numbers of each app's call windows at its last reading with a call
 var callWindowNumbers: [pid_t: Set<CGWindowID>] = [:]
 /// Whether a call window read before still exists while accessibility no longer lists it: on another desktop or a full
@@ -713,13 +746,20 @@ private final class FnWatch {
     }
   }
 }
+/** the key taps' kind: the sandbox can't have a default tap (it needs Accessibility), a listen-only one needs Input Monitoring */
+#if MAS
+let watchOptions = CGEventTapOptions.listenOnly
+#else
+let watchOptions = CGEventTapOptions.defaultTap
+#endif
 func watchFn(_ name: String) {
   guard let key = soloKeys[name] else { exit(1) }
-  // A session default tap uses the same Accessibility grant as paste. Never ask for a grant from the helper.
-  guard AXIsProcessTrusted() else { exit(2) }
+  // A session default tap uses the same Accessibility grant as paste; the App Store build's tap only listens (Input
+  // Monitoring). Never ask for a grant from the helper.
+  guard canWatchKeys() else { exit(2) }
   let watch = FnWatch(key)
   let mask = CGEventMask(1) << CGEventType.flagsChanged.rawValue
-  guard let tap = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap, options: .defaultTap,
+  guard let tap = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap, options: watchOptions,
     eventsOfInterest: mask, callback: { _, type, event, context in
       if let context { Unmanaged<FnWatch>.fromOpaque(context).takeUnretainedValue().update(type, event) }
       return Unmanaged.passUnretained(event)
@@ -737,10 +777,10 @@ func watchFn(_ name: String) {
 // grant paste uses (a listen-only tap needs Input Monitoring, a second permission); it never asks for either.
 private final class EscapeWatch { var tap: CFMachPort? }
 func watchEscape() {
-  guard AXIsProcessTrusted() else { exit(2) }
+  guard canWatchKeys() else { exit(2) }
   let watch = EscapeWatch()
   let mask = CGEventMask(1) << CGEventType.keyDown.rawValue
-  guard let tap = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .tailAppendEventTap, options: .defaultTap,
+  guard let tap = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .tailAppendEventTap, options: watchOptions,
     eventsOfInterest: mask, callback: { _, type, event, context in
       if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
         if let context, let tap = Unmanaged<EscapeWatch>.fromOpaque(context).takeUnretainedValue().tap { CGEvent.tapEnable(tap: tap, enable: true) }
@@ -853,7 +893,7 @@ case "browser-title":
   out(["title": browserTitle(args[1]) as Any? ?? NSNull()])
 case "permissions":
   // Automation preflights can wait indefinitely on a player; onboarding does not use their result.
-  out(["mic": micStatus(), "systemAudio": audioCapturePermission(), "calendar": status(), "accessibility": AXIsProcessTrusted()])
+  out(["mic": micStatus(), "systemAudio": audioCapturePermission(), "calendar": status(), "accessibility": canPostKeys(), "keys": canWatchKeys()])
 case "media-auth":
   out(["players": playerStatus(ask: true)])
 case "mic-auth":
@@ -871,7 +911,15 @@ case "media-pause":
 case "media-resume":
   out(["resumed": resumePlayers(Array(args.dropFirst()))])
 case "ax-auth":
+  #if MAS
+  // the sandbox can't show Accessibility's prompt (com.apple.universalaccessAuthWarn is refused): ask to post keys
+  out(["trusted": CGRequestPostEventAccess()])
+  #else
   out(["trusted": AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary)])
+  #endif
+case "keys-auth":
+  // watching keys without taking them (the App Store build's Fn and Escape): Input Monitoring's prompt, once
+  out(["trusted": CGPreflightListenEventAccess() || CGRequestListenEventAccess()])
 case "dictation-sound":
   let upAt = Date()
   guard args.count == 2, let (file, fallback) = ["start": ("dictation-start", "Purr"), "done": ("dictation-done", "Glass")][args[1]] else { fail("dictation-sound start|done") }
@@ -925,5 +973,5 @@ case "call-watch":
 case "mic-devices":
   out(["devices": inputDevices()])
 default:
-  fail("usage: yogurt-mac display-notch | computer-name | calendar-status | calendar-auth | calendar-watch | calendars | events FROM TO | mic-apps | mic-watch | running-apps ID... | browser-title ID | permissions | media-auth | mic-auth | audio-auth | media-pause | media-resume ID... | mic-devices | ax-auth | dictation-deliver paste|copy|copy-only [restore] | dictation-sound start|done | fn-watch | escape-watch | held KEYS | call-watch MS [--pid N]... ID...")
+  fail("usage: yogurt-mac display-notch | computer-name | calendar-status | calendar-auth | calendar-watch | calendars | events FROM TO | mic-apps | mic-watch | running-apps ID... | browser-title ID | permissions | media-auth | mic-auth | audio-auth | media-pause | media-resume ID... | mic-devices | ax-auth | keys-auth | dictation-deliver paste|copy|copy-only [restore] | dictation-sound start|done | fn-watch | escape-watch | held KEYS | call-watch MS [--pid N]... ID...")
 }

@@ -10,6 +10,8 @@ import { TurnOn } from './TurnOn'
 import type { Access } from '../../../shared/types'
 
 const mac = () => window.yogurt.platform === 'darwin'
+/** the Mac App Store build: pasting needs the sandbox's "post events" permission; until then words are copied */
+const store = () => !!window.yogurt.capabilities?.store
 
 /** When a dictation was made, short: 2:41 PM today, or the date */
 function when(at: number): string {
@@ -45,6 +47,8 @@ export function DictationSettings() {
 
   if (!s) return null
   if (!s.available) return <div className="settings-group"><div className="settings-row"><p className="settings-description" data-testid="dictation-unavailable">{t('Dictation is not available on Linux.')}</p></div></div>
+  // call audio can't be read back in the store build (no private TCC): asked once is as far as it can tell
+  const muteReady = callAudio === 'granted' || (store() && callAudio === 'asked')
 
   const copy = (d: Dictation) => { void window.yogurt.dictation.copy(d.id).then((ok) => { setCopyError(ok ? undefined : d.id); if (!ok) return; setCopied(d.id); setTimeout(() => setCopied((c) => (c === d.id ? undefined : c)), 1500) }) }
   return <>
@@ -70,15 +74,15 @@ export function DictationSettings() {
       {mac() && <div className="settings-row">
         <div className="settings-row-copy">
           <p className="settings-label" id="dictation-mute-label">{t('Mute other audio while dictating')}</p>
-          <p className="settings-description" id="dictation-mute-description">{!callAudio || callAudio === 'granted'
+          <p className="settings-description" id="dictation-mute-description">{!callAudio || muteReady
             ? t("Other apps stay silent until you stop, so a call can't distract you or get into your words.")
-            : t('Yogurt needs call audio access to mute other apps. Nothing is recorded.')}</p>
+            : t('{product} needs call audio access to mute other apps. Nothing is recorded.')}</p>
           {/* Yogurt's words first; the Mac's prompt (or System Settings) only from this button, never from a dictation */}
-          {s.on && callAudio && callAudio !== 'granted' && <TurnOn kind="systemAudio" status={callAudio} label={t('Turn on call audio')}
+          {s.on && callAudio && !muteReady && <TurnOn kind="systemAudio" status={callAudio} label={t('Turn on call audio')}
             className="text-action" testId="dictation-allow-mute" descriptionId="dictation-mute-description"
             onOn={() => { setCallAudio('granted'); void window.yogurt.dictation.set({ muteOthers: true }).then(setS) }} />}
         </div>
-        <SettingsToggle data-testid="dictation-mute" disabled={!s.on || callAudio !== 'granted'} role="switch" aria-checked={s.muteOthers && callAudio === 'granted'}
+        <SettingsToggle data-testid="dictation-mute" disabled={!s.on || !muteReady} role="switch" aria-checked={s.muteOthers && muteReady}
           aria-labelledby="dictation-mute-label" aria-describedby="dictation-mute-description" className="settings-toggle"
           onClick={() => window.yogurt.dictation.set({ muteOthers: !s.muteOthers }).then(setS)}>
           <span className="settings-toggle-knob" />
@@ -87,8 +91,9 @@ export function DictationSettings() {
       <div className="settings-row">
         <div className="settings-row-copy">
           <p className="settings-label" id="dictation-paste-label">{t('Paste automatically')}</p>
-          <p className="settings-description" id="dictation-paste-description">{mac() && !s.canPaste
-            ? t('Allow Accessibility to paste into other apps.') : t("Put your words in the field you're typing in.")}</p>
+          <p className="settings-description" id="dictation-paste-description" data-testid="dictation-paste-description">{mac() && !s.canPaste
+            ? store() ? t('Until you allow it, your words are copied and you press ⌘V to paste them. To paste for you, {product} needs Accessibility in System Settings.')
+              : t('Allow Accessibility to paste into other apps.') : t("Put your words in the field you're typing in.")}</p>
           {mac() && !s.canPaste && <button className="text-action" disabled={!s.on} data-testid="dictation-allow-paste" onClick={() =>
             window.yogurt.dictation.pasteExplanation(true).then(() => window.yogurt.dictation.allowPaste())
               .then(() => window.yogurt.dictation.settings()).then(setS)

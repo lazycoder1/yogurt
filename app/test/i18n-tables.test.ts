@@ -7,7 +7,7 @@ import { i18nKeys } from '../scripts/i18n-keys.mjs'
 
 const keys: string[] = i18nKeys()
 // Keep the previous search and recording-indicator translations alongside their replacements.
-const retainedLabels = ['Meetings with {name}', 'Show Yogurt in the menu bar to hide the pill.', 'Show floating recording pill']
+const retainedLabels = ['Meetings with {name}', 'Show floating recording pill', 'Show {product} in the menu bar to hide the pill.']
 const dir = join(__dirname, '../src/shared/locales')
 const load = (id: string): Record<string, Entry> => JSON.parse(readFileSync(join(dir, `${id}.json`), 'utf8'))
 const blanks = (s: string) => [...new Set(s.match(/\{\w+\}/g) ?? [])].sort()
@@ -37,7 +37,7 @@ it('translates summary cancellation and its restart state in every locale', () =
 it('translates the app location choice and removes the old Mac toggle labels', () => {
   for (const { id } of LOCALES) {
     const table = load(id)
-    for (const key of ['Show Yogurt in', 'Menu bar and Dock', 'Menu bar only', 'Dock only', 'Neither', 'To bring Yogurt back, open it from Spotlight or Applications, or use the Open Yogurt shortcut in Recording & notes. To quit, press ⌘Q in its window.']) {
+    for (const key of ['Show {product} in', 'Menu bar and Dock', 'Menu bar only', 'Dock only', 'Neither', 'To bring {listed} back, open it from Spotlight or Applications, or use the Open {listed} shortcut in Recording & notes. To quit, press ⌘Q in its window.']) {
       expect(keys).toContain(key)
       expect(table[key]).toBeTypeOf('string')
       expect(table[key]).not.toBe('')
@@ -232,7 +232,7 @@ describe.each(LOCALES.filter((l) => l.id !== 'en'))('$english', ({ id }) => {
 
 it('translates recording deletion and retention in every locale', () => {
   for (const { id } of LOCALES) for (const old of ['Delete recording', 'Delete recording?', "Yogurt couldn't delete the recording.", 'Keep recordings after meetings', 'Turn off to delete audio after the transcript and summary are saved.', 'Only applies to meetings that finish from now on.']) expect(load(id)[old]).toBeUndefined()
-  for (const { id } of LOCALES) for (const key of ["Recording deleted", "Settings", "Delete audio", "Delete audio?", "The audio is deleted for good. Your transcript and notes stay.", "Keep the audio until the transcript is saved.", "Yogurt couldn't delete the audio.", "Keep audio recordings after meetings", "When off, new meetings' audio is deleted once the summary is saved."]) {
+  for (const { id } of LOCALES) for (const key of ["Recording deleted", "Settings", "Delete audio", "Delete audio?", "The audio is deleted for good. Your transcript and notes stay.", "Keep the audio until the transcript is saved.", "{product} couldn't delete the audio.", "Keep audio recordings after meetings", "When off, new meetings' audio is deleted once the summary is saved."]) {
     expect(keys).toContain(key)
     expect(load(id)[key]).toBeTypeOf('string')
     if (id !== 'en' && !(id === 'fil' && key === 'Settings')) expect(load(id)[key]).not.toBe(key)

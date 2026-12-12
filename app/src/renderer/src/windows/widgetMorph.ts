@@ -1,15 +1,20 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { WidgetIntent, WidgetRow, widgetContains, widgetExpanded, widgetSizedPill, type WidgetLayout, type WidgetSurface } from '../../../shared/widgetMorph'
+import { PILL_ROW_HEIGHT, PILL_SHOT_SIZE, PILL_WIDTH, WidgetIntent, WidgetRow, widgetColumnHeight, widgetExpanded, widgetHovered, widgetSizedPill, type WidgetLayout, type WidgetRect, type WidgetSurface } from '../../../shared/widgetMorph'
 
-/** Measure compact content, never an interpolated timer or the stretched open row. */
+/** The resting column's height: its stacked items (never the hidden timer) and the screenshot button. */
+export function widgetPillHeight(readout: HTMLElement) {
+  return widgetColumnHeight([...readout.children].filter(child => !child.matches('.widget-time')).map(child => child.getBoundingClientRect().height))
+}
+
+/** Measure the one-row content (the open mic-only row), never an interpolated timer or the stretched open row. */
 export function widgetPillWidth(readout: HTMLElement, withMic = false) {
   const items = [...readout.children].filter(child => !child.matches('.widget-time,.widget-mic-status'))
   // The meter is SVG, so offsetWidth is unavailable; the logo wrapper stays unscaled.
   const width = 28 + items.reduce((sum, child) => sum + child.getBoundingClientRect().width, 0) + 12 * (items.length - 1)
   if (withMic) {
     const clock = readout.querySelector<HTMLElement>('.widget-time')!
-    // The open row adds 4px on the left, a 12px clock gap and 32px for the mic.
-    return width + 48 + parseFloat(getComputedStyle(clock).maxWidth)
+    // The open row adds 4px on the left, a 12px clock gap, 32px for the mic and the screenshot button beside it.
+    return width + 48 + PILL_SHOT_SIZE + 4 + parseFloat(getComputedStyle(clock).maxWidth)
   }
   const badge = readout.querySelector<HTMLElement>('.widget-mic-off')
   return width + (badge ? 25 + badge.getBoundingClientRect().width : 0)
@@ -32,8 +37,10 @@ export function useWidgetMorph(card: React.RefObject<HTMLDivElement | null>, lay
   const pointer = useRef({ x: -1, y: -1 })
   const keyboardFocus = useRef(false)
   const surface = useRef<WidgetSurface | null>(null)
-  const collapsedWidth = useRef(0)
-  const row = useRef(new WidgetRow()).current
+  const collapsed = useRef<{ width: number; height: number } | null>(null)
+  /** the resting column's screenshot button, in window coordinates: hovering it doesn't open the card */
+  const shot = useRef<WidgetRect | null>(null)
+  const column = useRef(new WidgetRow()).current
   const wake = useRef(() => {})
 
   const publishSurface = () => {
@@ -83,21 +90,25 @@ export function useWidgetMorph(card: React.RefObject<HTMLDivElement | null>, lay
       return () => observer.disconnect()
     }
     const readout = el.querySelector<HTMLElement>('.widget-readout')!
-    // Measure the mounted row, including its badge, before the same React commit paints.
+    // Measure the mounted column, including its badge, before the same React commit paints.
     const fit = () => {
-      const measured = widgetPillWidth(readout, open && micOnly)
+      // resting: a narrow column; open with only the mic: one row, as wide as its clock and buttons
+      const row = open && micOnly
+      const measured = row ? { width: widgetPillWidth(readout, true), height: PILL_ROW_HEIGHT } : { width: PILL_WIDTH, height: widgetPillHeight(readout) }
       const expanded = widgetExpanded(layout, warning)
-      const box = open && !micOnly ? expanded : widgetSizedPill(layout, measured)
+      const box = open && !micOnly ? expanded : widgetSizedPill(layout, measured.width, measured.height)
       // Native drag coordinates already moved; do not ease their compensation.
       if (intent.pressed) el.dataset.ready = 'false'
       el.style.setProperty('--preview-width', `${expanded.width - 2}px`)
       el.style.setProperty('--preview-height', `${expanded.height - 54}px`)
       Object.assign(el.style, { left: `${box.x}px`, top: `${box.y}px`, width: `${box.width}px`, height: `${box.height}px`, visibility: 'visible' })
       if (!open) {
-        row.fitted(measured)
-        collapsedWidth.current = box.width
-        if (!intent.pressed && box.width !== layout.pill.width) window.yogurt.widget.size(box.width, 42)
-      }
+        column.fitted(measured.height)
+        collapsed.current = { width: box.width, height: box.height }
+        if (!intent.pressed && (box.width !== layout.pill.width || box.height !== layout.pill.height)) window.yogurt.widget.size(box.width, box.height)
+        const button = el.querySelector('.widget-shot')?.getBoundingClientRect()
+        shot.current = button ? { x: button.x, y: button.y, width: button.width, height: button.height } : null
+      } else shot.current = null
       publishSurface()
       // Flush the first fitted box before enabling transitions.
       el.dataset.ready = 'true'
@@ -105,12 +116,12 @@ export function useWidgetMorph(card: React.RefObject<HTMLDivElement | null>, lay
     }
     fit()
     if (open) return
-    // Watch intrinsic children; the row itself stretches with the card.
-    const watcher = new ResizeObserver(() => { if (row.moved(widgetPillWidth(readout))) fit() })
+    // Watch intrinsic children; the column itself stretches with the card.
+    const watcher = new ResizeObserver(() => { if (column.moved(widgetPillHeight(readout))) fit() })
     for (const child of readout.children) if (!child.matches('.widget-time')) watcher.observe(child)
     const additions = new MutationObserver(() => {
       for (const child of readout.children) if (!child.matches('.widget-time')) watcher.observe(child)
-      if (row.moved(widgetPillWidth(readout))) fit()
+      if (column.moved(widgetPillHeight(readout))) fit()
     })
     additions.observe(readout, { childList: true })
     return () => { watcher.disconnect(); additions.disconnect() }
@@ -123,7 +134,7 @@ export function useWidgetMorph(card: React.RefObject<HTMLDivElement | null>, lay
       frame = 0
       if (surface.current) {
         publishSurface()
-        const p = pointer.current, inside = keyboardFocus.current || widgetContains(surface.current, p.x, p.y)
+        const p = pointer.current, inside = keyboardFocus.current || widgetHovered(surface.current, p.x, p.y, !intent.open && shot.current ? [shot.current] : [])
         if (inside !== intent.over) inside ? intent.enter(now) : intent.leave(now)
         else if (inside && (p.x !== lastPoint.x || p.y !== lastPoint.y)) intent.move(now)
         lastPoint = p
@@ -149,7 +160,7 @@ export function useWidgetMorph(card: React.RefObject<HTMLDivElement | null>, lay
       if (!intent.pressed) return
       intent.release(performance.now(), dragged)
       window.yogurt.widget.pressed(false)
-      if (!intent.open && collapsedWidth.current) window.yogurt.widget.size(collapsedWidth.current, 42)
+      if (!intent.open && collapsed.current) window.yogurt.widget.size(collapsed.current.width, collapsed.current.height)
       wake.current()
     },
   }

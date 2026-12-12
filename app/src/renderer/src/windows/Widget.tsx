@@ -5,7 +5,10 @@ import { widgetDragDelta, isWidgetClick, type WidgetPress } from '../../../share
 import { Loading } from '../components/Loading'
 import { bubbles, turns, withLive } from '../../../shared/transcript'
 import { Fragment, type CSSProperties, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { ArrowDown, MicOff, Pause, TriangleAlert } from '../components/Icons'
+import { ArrowDown, MicOff, Pause, Screenshot, TriangleAlert } from '../components/Icons'
+import { shortcutLabel } from '../../../shared/dictation'
+import { FREEZE_SHORTCUT } from '../../../shared/teardown'
+import { onMac } from '../keys'
 import type { Segment, TranscriptPartial, WidgetView } from '../../../shared/types'
 import { formatElapsed } from '../../../shared/wave'
 import { t } from '../../../shared/i18n'
@@ -110,6 +113,19 @@ export function Widget() {
 
 type RecordingProps = { view: WidgetView; time: string; layout: WidgetLayout }
 
+/**
+ * The pill's screenshot button: the same screen freeze as the freeze shortcut. A freeze needs a running recording,
+ * so it is off otherwise. The pill's own press handling skips buttons, so a click neither drags nor opens the note.
+ */
+export function ScreenshotButton({ view }: { view: WidgetView }) {
+  const label = t('Freeze the screen to mark it up ({keys})', { keys: shortcutLabel(FREEZE_SHORTCUT, onMac()) })
+  const live = view.kind === 'recording' && !view.paused
+  return <button type="button" className="widget-shot" data-testid="widget-shot" aria-label={label} title={label} disabled={!live}
+    onClick={e => { e.stopPropagation(); if (live) void window.yogurt.teardown.freeze() }}>
+    <Screenshot size={18} />
+  </button>
+}
+
 function Recording({ view, time, layout }: RecordingProps) {
   const card = useRef<HTMLDivElement>(null)
   const muted = micIsOff(view.micState)
@@ -127,8 +143,9 @@ function Recording({ view, time, layout }: RecordingProps) {
     onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) hover.focus(false) }}
     onMouseMove={e => hover.pointer(e.clientX, e.clientY)}
     onMouseLeave={() => hover.pointer(-1, -1)}
-    aria-label={[t('Recording {title}', { title: view.title }), muted && t('Mic off in Yogurt')].filter(Boolean).join('. ')} title={view.note?.text ?? t('Recording {title}', { title: view.title })}>
+    aria-label={[t('Recording {title}', { title: view.title }), muted && t('Mic off in {product}')].filter(Boolean).join('. ')} title={view.note?.text ?? t('Recording {title}', { title: view.title })}>
     <div className="widget-mic-control" inert={!hover.open}><MicToggle pill id={view.meetingId} state={view.micState} /></div>
+    <ScreenshotButton view={view} />
     {!micOnly && <div data-testid="widget-preview" className="widget-preview" role="region" aria-label={liveTranscript ? t('Transcript') : t('Recording')} inert={!hover.open} aria-hidden={!hover.open}>
       {feedback.message}
       {note && <div className="widget-preview-warning" role="status">
@@ -290,7 +307,7 @@ function PreviewTranscript({ meetingId, open, notch = false, onHeight }: { meeti
       setBehind(!stick.current)
     }}>
       <div ref={content}>
-      {!loaded ? <Loading layout="transcript" testId="widget-preview-loading" /> : !grouped.length && <p className="widget-preview-empty">{failed ? t("Couldn't load the transcript. Open Yogurt to try again.") : t('Listening for speech…')}</p>}
+      {!loaded ? <Loading layout="transcript" testId="widget-preview-loading" /> : !grouped.length && <p className="widget-preview-empty">{failed ? t("Couldn't load the transcript. Open {product} to try again.") : t('Listening for speech…')}</p>}
       {grouped.map((turn, i) => {
         if (notch && i < grouped.length - 2) return null
         const first = turn[0], me = isMine(first)

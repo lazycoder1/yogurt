@@ -1,25 +1,28 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { useWidgetMorph } from '../src/renderer/src/windows/widgetMorph'
-import { notchLayout, widgetLayout } from '../src/shared/widgetMorph'
+import { notchLayout, PILL_FIRST_HEIGHT, widgetLayout } from '../src/shared/widgetMorph'
 
 vi.mock('react', async original => ({
   ...await original<typeof import('react')>(), useEffect: vi.fn(), useLayoutEffect: vi.fn(), useRef: vi.fn(), useState: vi.fn(),
 }))
 afterEach(() => { vi.resetAllMocks(); vi.unstubAllGlobals() })
 
-function mount(open = false, warning = false, area = { x: 0, y: 0, width: 1200, height: 900 }, micOnly = false) {
-  const layout = widgetLayout({ x: 500, y: 100, width: 79, height: 42 }, area)
+function mount(open = false, warning = false, area = { x: 0, y: 0, width: 1200, height: 900 }, micOnly = false, badge = false) {
+  const layout = widgetLayout({ x: 500, y: 100, width: 42, height: PILL_FIRST_HEIGHT }, area)
   vi.mocked(useRef).mockImplementation(value => ({ current: value }))
   vi.mocked(useState).mockReturnValueOnce([open, vi.fn()])
-  const children = [24, 15].map(width => ({ matches: () => false, getBoundingClientRect: () => ({ width }) }))
+  // the mark and meter, and the mute badge below them (24pt, its 8pt rule and 1pt line)
+  const children = [[24, 24], [15, 16], ...(badge ? [[24, 33]] : [])].map(([width, height]) => ({ matches: () => false, getBoundingClientRect: () => ({ width, height }) }))
   const readout = { children, querySelector: (selector: string) => selector === '.widget-time' ? {} : null }
+  // the screenshot button at the foot of the column, in window coordinates
+  const shot = { getBoundingClientRect: () => ({ x: 19, y: 82, width: 28, height: 28 }) }
   const style = { setProperty: vi.fn() }
   const dataset: Record<string, string> = {}
-  let painted = { x: 12, y: 8, width: 79, height: 42 }, running = false
+  let painted = { x: 12, y: 8, width: 42, height: PILL_FIRST_HEIGHT }, running = false
   const readyAtRead: Array<string | undefined> = []
   const card = {
-    style, dataset, querySelector: () => readout,
+    style, dataset, querySelector: (selector: string) => selector === '.widget-shot' ? shot : readout,
     getBoundingClientRect: () => { readyAtRead.push(dataset.ready); return painted },
     getAnimations: () => running ? [{ playState: 'running' }] : [],
   }
@@ -35,16 +38,17 @@ function mount(open = false, warning = false, area = { x: 0, y: 0, width: 1200, 
   const hover = useWidgetMorph({ current: card as unknown as HTMLDivElement }, layout, warning, '04:32', false, micOnly)
   const fit = vi.mocked(useLayoutEffect).mock.lastCall![0]
   const start = vi.mocked(useEffect).mock.lastCall![0]
-  return { card, widget, readyAtRead, hover, fit, start, frames,
+  return { card, widget, readyAtRead, hover, fit, start, frames, layout,
     paint: (width: number, active: boolean) => { painted = { ...painted, width }; running = active },
     tick: () => { const [key, fn] = frames.entries().next().value!; frames.delete(key); fn(0) },
   }
 }
 
-it('fits the clock and mic at the resting height without changing the saved pill size', () => {
+it('opens the mic-only column into one row with the clock, mic and screenshot button, without changing the saved pill size', () => {
   const m = mount(true, false, undefined, true)
   m.fit()
-  expect(m.card.style).toMatchObject({ width: '157px', height: '42px' })
+  // 28 + mark 24 + meter 15 + 12 gap, then 4 + 12 + 32 for the mic, 28 + 4 for the screenshot button and a 30pt clock
+  expect(m.card.style).toMatchObject({ width: '189px', height: '42px' })
   expect(m.widget.size).not.toHaveBeenCalled()
 })
 
@@ -53,7 +57,7 @@ it.each([false, true])('fits the first frame instantly and reserves the full tra
   m.fit()
   expect(m.readyAtRead[0]).toBeUndefined()
   expect(m.card.dataset.ready).toBe('true')
-  expect(m.card.style).toMatchObject({ width: '79px', height: '42px' })
+  expect(m.card.style).toMatchObject({ width: '42px', height: `${PILL_FIRST_HEIGHT}px` })
   expect(m.card.style.setProperty).toHaveBeenCalledWith('--preview-width', '338px')
   expect(m.card.style.setProperty).toHaveBeenCalledWith('--preview-height', warning ? '392px' : '336px')
 })
@@ -70,7 +74,7 @@ it('publishes painted geometry during a morph, settles without a perpetual frame
   m.paint(190, true)
   m.fit()
   expect(m.card.style).toMatchObject({ width: '340px' })
-  expect(m.widget.surface).toHaveBeenLastCalledWith({ x: 12, y: 8, width: 190, height: 42, radius: 12.5 })
+  expect(m.widget.surface).toHaveBeenLastCalledWith({ x: 12, y: 8, width: 190, height: PILL_FIRST_HEIGHT, radius: 12.5 })
   const cleanup = m.start() as () => void
   m.paint(280, true); m.tick()
   expect(m.widget.surface).toHaveBeenLastCalledWith(expect.objectContaining({ width: 280 }))
@@ -90,6 +94,25 @@ it('does not ease native drag coordinate compensation or resize the window while
   expect(m.readyAtRead.at(-1)).toBe('false')
   expect(m.card.dataset.ready).toBe('true')
   expect(m.widget.size).not.toHaveBeenCalled()
+})
+
+it('rests as a narrow column that grows down for a mute badge, keeping its top and right edges', () => {
+  const m = mount(false, false, undefined, false, true)
+  m.fit()
+  // 9 + 24 + 8 + 16 + 8 + 33 + 8 + 28 + 9
+  expect(m.card.style).toMatchObject({ width: '42px', height: '143px', top: `${m.layout.pill.y}px`, left: `${m.layout.pill.x}px` })
+  expect(m.widget.size).toHaveBeenCalledWith(42, 143)
+})
+
+it('does not open the card while the pointer rests on the screenshot button, and does over the rest of the pill', () => {
+  const m = mount()
+  m.fit(); m.start()
+  m.hover.pointer(30, 90); m.tick()
+  // the intent would open 220ms after the pointer entered; over the button it never entered
+  for (let i = 0; i < 3 && m.frames.size; i++) m.tick()
+  expect(m.frames.size).toBe(0)
+  m.hover.pointer(30, 30); m.tick()
+  expect(m.frames.size).toBe(1)
 })
 
 it.each([false, true])('fits the compact notch when the clock gains a digit, including while expanded (open %s)', open => {

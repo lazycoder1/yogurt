@@ -12,12 +12,12 @@ export const MIN_CPU_CORES = 4
 export function tooWeak(hw: Hardware, hasPick: boolean): string | null {
   if (hasPick) {
     if (hw.os !== 'darwin' && hw.gpu.kind === 'none' && hw.cores !== undefined && hw.cores < MIN_CPU_CORES)
-      return t("Yogurt runs entirely on your computer, and this one can't keep up with a meeting as it happens. It needs a processor with at least 4 cores, or graphics it can use.")
+      return t("{product} runs entirely on your computer, and this one can't keep up with a meeting as it happens. It needs a processor with at least 4 cores, or graphics it can use.")
     return null
   }
   return hw.os === 'darwin'
-    ? t('Yogurt needs a Mac with at least 8 GB of memory.')
-    : t("Yogurt runs entirely on your computer, and this one isn't strong enough. It needs at least 8 GB of memory.")
+    ? t('{product} needs a Mac with at least 8 GB of memory.')
+    : t("{product} runs entirely on your computer, and this one isn't strong enough. It needs at least 8 GB of memory.")
 }
 
 /**
@@ -26,6 +26,6 @@ export function tooWeak(hw: Hardware, hasPick: boolean): string | null {
  */
 export function tooSlow(os: string): string {
   return os === 'win32'
-    ? t("Yogurt runs entirely on your computer, and this one can't write down a meeting as fast as people talk. Updating your graphics driver may help. Otherwise it needs a faster processor, or graphics it can use.")
-    : t("Yogurt runs entirely on your computer, and this one can't write down a meeting as fast as people talk. Installing the driver for your graphics card may help. Otherwise it needs a faster processor, or graphics it can use.")
+    ? t("{product} runs entirely on your computer, and this one can't write down a meeting as fast as people talk. Updating your graphics driver may help. Otherwise it needs a faster processor, or graphics it can use.")
+    : t("{product} runs entirely on your computer, and this one can't write down a meeting as fast as people talk. Installing the driver for your graphics card may help. Otherwise it needs a faster processor, or graphics it can use.")
 }

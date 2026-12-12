@@ -1,4 +1,5 @@
-import { AudioLines, CalendarDays, Check, FileText, Mic, PhoneOff, Plus, Video, X } from './Icons'
+import { AudioLines, CalendarDays, Check, FileText, Mic, PhoneOff, Plus, Screenshot, Video, X } from './Icons'
+import { listedName } from '../../../shared/project'
 import type { GranolaStatus } from '../../../shared/granola'
 import type { PermissionKind } from '../../../shared/types'
 import { AppIcon, Logo } from './Logo'
@@ -47,7 +48,24 @@ export function ScreenArt({ kind }: { kind: PermissionKind }) {
     case 'calendar': return <CalendarArt />
     case 'notifications': return <NoticeArt />
     case 'accessibility': return <SpeakerNamesArt />
+    case 'screen': return <FreezeArt />
   }
+}
+
+/** Teardown: the call, frozen, with a mark drawn on it, and the picture landing in the transcript */
+export function FreezeArt() {
+  return <div className="ob-scene ob-freeze" data-testid="freeze-art">
+    <div className="ob-freeze-frame">
+      <CallWindow />
+      <svg className="ob-freeze-ink" viewBox="0 0 100 62" preserveAspectRatio="none" aria-hidden="true">
+        <path pathLength={1} d="M62 9c13-1 22 5 20 13s-13 12-25 11-18-8-15-15 9-8 21-9" />
+      </svg>
+    </div>
+    <div className="ob-card ob-import-list">
+      <div className="ob-card-head"><FileText size={14} />{t('Transcript')}</div>
+      <div className="ob-import-row"><Screenshot size={16} aria-hidden="true" /><span>{t('Annotated')}</span><Check size={15} aria-hidden="true" /></div>
+    </div>
+  </div>
 }
 
 /** The five bars match the website’s per-speaker meter. Only the source being explained speaks. */
@@ -157,7 +175,7 @@ export function SettingsWindowArt({ pane, section }: { pane: string; section?: s
           <div className="ob-settings-row ob-settings-other"><span className="ob-app-icon" /><span className="ob-app-name" /><span className="ob-switch" /></div>
           <div className="ob-settings-row ob-settings-yogurt">
             <span className="ob-app-icon ob-app-yogurt"><Logo size={12} className="text-[#fff]" /></span>
-            <span className="ob-settings-app">Yogurt</span>
+            <span className="ob-settings-app">{listedName}</span>
             <span className="ob-switch ob-switch-on" />
           </div>
           <div className="ob-settings-tools"><Plus size={11} /><span className="ob-settings-minus" /></div>

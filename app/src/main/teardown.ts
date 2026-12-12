@@ -56,10 +56,10 @@ export function hookTeardown(d: { store: Store; meetingDir(id: string): string
     if (BACKGROUND || isFake() || !Notification.isSupported()) return
     // the permission's own words (permissionCopy.ts) where they fit, so Settings, onboarding and this say the same
     const { title, body } = why === 'reopen'
-      ? { title: t('Quit and reopen Yogurt to use screen freeze'), body: t('The Mac turns on Screen Recording for Yogurt once it reopens. Then press the freeze shortcut again.') }
+      ? { title: t('Quit and reopen {product} to use screen freeze'), body: t('The Mac turns on Screen Recording for {product} once it reopens. Then press the freeze shortcut again.') }
       : why === 'blocked'
-        ? { title: t('Screen freeze'), body: t('Your organization manages Screen Recording on this Mac, so Yogurt can’t freeze the screen.') }
-        : { title: t('Screen freeze'), body: `${t('In Screen & System Audio Recording, under Screen & System Audio Recording, turn on Yogurt.')} ${t('If the Mac asks, quit and reopen Yogurt. Then press the freeze shortcut again.')}` }
+        ? { title: t('Screen freeze'), body: t('Your organization manages Screen Recording on this Mac, so {product} can’t freeze the screen.') }
+        : { title: t('Screen freeze'), body: `${t('In Screen & System Audio Recording, under Screen & System Audio Recording, turn on {listed}.')} ${t('If the Mac asks, quit and reopen {product}. Then press the freeze shortcut again.')}` }
     new Notification({ title, body, silent: true }).show()
   }
   /** floating windows made see-through for the capture, with the opacity to give back */
@@ -190,7 +190,7 @@ export function hookTeardown(d: { store: Store; meetingDir(id: string): string
         // once a run: otherwise the key just does nothing, with no way to tell why
         if (!toldTaken && !BACKGROUND && !isFake() && Notification.isSupported()) {
           toldTaken = true
-          new Notification({ title: t("The freeze key isn't available"), body: t('Another app is using {keys}, so Yogurt can’t freeze the screen during this recording.', { keys: process.platform === 'darwin' ? '⌥⇧3' : 'Alt+Shift+3' }), silent: true }).show()
+          new Notification({ title: t("The freeze key isn't available"), body: t('Another app is using {keys}, so {product} can’t freeze the screen during this recording.', { keys: process.platform === 'darwin' ? '⌥⇧3' : 'Alt+Shift+3' }), silent: true }).show()
         }
       }
       overlay()
@@ -205,6 +205,8 @@ export function hookTeardown(d: { store: Store; meetingDir(id: string): string
 
   const fromOverlay = (e: Electron.IpcMainEvent | Electron.IpcMainInvokeEvent) => !!win && !win.isDestroyed() && e.sender === win.webContents
   ipcMain.handle('teardown:frame', (e) => (fromOverlay(e) ? frame ?? null : null))
+  // the recording pill's screenshot button: the same freeze as the shortcut (the pill itself is veiled before the capture)
+  ipcMain.handle('teardown:freeze', (e): Promise<boolean> | boolean => (fromOverlay(e) ? false : freeze()))
   ipcMain.on('teardown:ready', (e, t: unknown) => {
     if (!fromOverlay(e) || !frame || t !== frame.token || shown) return
     clearTimeout(readyTimer)

@@ -234,7 +234,7 @@ it('waits for the summary for create and live updates, handles races and failure
         } else {
           expect(c.share.create).not.toHaveBeenCalled(); expect(c.share.update).not.toHaveBeenCalled()
           if (end === 'failed' || end === 'stopped') {
-            expect(elements(c.draw()).find(el => el.props.role === 'alert')?.props.children[0]).toBe("Yogurt couldn't finish the summary.")
+            expect(elements(c.draw()).find(el => el.props.role === 'alert')?.props.children[0]).toBe("Teardown couldn't finish the summary.")
             expect(find(c.draw(), 'share-retry')).toBeUndefined()
           }
         }

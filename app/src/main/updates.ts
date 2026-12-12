@@ -3,6 +3,7 @@ import type { AppUpdater } from 'electron-updater'
 import { t } from '../shared/i18n'
 import type { UpdateStatus } from '../shared/types'
 import { autoUpdateOn, loadSettings, updateSettings } from './settings'
+import { updateFeed } from '../shared/project'
 
 const HOUR_MS = 60 * 60 * 1000
 const DAY_MS = 24 * HOUR_MS
@@ -28,16 +29,21 @@ export function feedFile(platform: string): string {
   return platform === 'darwin' ? 'latest-mac.yml' : platform === 'win32' ? 'latest.yml' : 'latest-linux.yml'
 }
 
-/** The newest release's feed, as GitHub serves it: the same file, and the same download count, as the updater's own check. */
-export const feedUrl = (platform: string): string => `https://github.com/FrigadeHQ/yogurt/releases/latest/download/${feedFile(platform)}`
+/**
+ * The newest release's feed, as GitHub serves it: the same file, and the same download count, as the updater's own check.
+ * The brand's feed (project.ts updateFeed); '' when it has none, and then the updater is off anyway (index.ts).
+ */
+export const feedUrl = (platform: string, feed: { owner: string; repo: string } | null = updateFeed): string =>
+  feed ? `https://github.com/${feed.owner}/${feed.repo}/releases/latest/download/${feedFile(platform)}` : ''
 
 /**
  * Installed copies update themselves from GitHub Releases (latest-mac.yml, latest.yml for the Windows installer,
  * latest-linux.yml). Not while developing, testing, or on a separate profile; on Linux only the AppImage can replace itself.
  * Never in a preview build (preview.yml by hand): it was never released, so there is nothing to look for.
  */
-export function updatesOn(o: { packaged: boolean; fake: boolean; profile: boolean; feed: boolean; platform?: string; appImage?: boolean; preview?: boolean }): boolean {
-  return o.packaged && !o.fake && !o.profile && o.feed && !o.preview && (o.platform !== 'linux' || !!o.appImage)
+export function updatesOn(o: { packaged: boolean; fake: boolean; profile: boolean; feed: boolean; platform?: string; appImage?: boolean; preview?: boolean; store?: boolean }): boolean {
+  // the Mac App Store build: the store updates it (and Electron's mas build has no Squirrel for electron-updater)
+  return o.packaged && !o.fake && !o.profile && o.feed && !o.preview && !o.store && (o.platform !== 'linux' || !!o.appImage)
 }
 
 /** preview.yml marks a build made by hand (not for a release) in the packaged package.json */
@@ -138,7 +144,7 @@ export async function hookUpdates(d: { file: string; available: boolean; recordi
   updater.on('update-downloaded', (info) => {
     set('ready', info.version)
     if (!Notification.isSupported() || d.quiet?.()) return
-    new Notification({ title: t('Yogurt {version} is ready', { version: info.version }), body: t('It installs the next time you quit Yogurt.') }).show()
+    new Notification({ title: t('{product} {version} is ready', { version: info.version }), body: t('It installs the next time you quit {product}.') }).show()
   })
   updater.on('error', (err) => {
     console.warn('checking for a new version failed', err.message)

@@ -53,3 +53,7 @@ ios/YogurtKit/.swiftpm/
 docs/superpowers/
 AGENTS.md
 CLAUDE.md
+
+# Mac App Store build output and its provisioning profiles (scripts/release-mas.sh, build/mas/README.md)
+app/dist-mas/
+*.provisionprofile

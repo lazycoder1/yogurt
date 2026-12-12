@@ -138,7 +138,7 @@ export function MicrophoneSubmenu({ onClose }: { onClose?: () => void } = {}) {
     try {
       if (!await window.yogurt.audio.setMic(id)) throw new Error('Microphone unavailable')
       setView(await window.yogurt.audio.mics())
-    } catch { toasts.add({ title: t("Yogurt couldn't make that change. Try again.") }) }
+    } catch { toasts.add({ title: t("{product} couldn't make that change. Try again.") }) }
   }
   const Root = onClose ? Menu.Root : Menu.SubmenuRoot
   const Trigger = onClose ? Menu.Trigger : Menu.SubmenuTrigger

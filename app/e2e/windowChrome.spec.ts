@@ -22,7 +22,8 @@ test('native glass stays in the window chrome, with solid reading surfaces and a
         { name: 'prefers-contrast', value: 'no-preference' },
       ] })
       const chrome = await page.locator('.workspace').evaluate(el => ({ background: getComputedStyle(el).backgroundColor, opacity: getComputedStyle(el).opacity }))
-      expect(chrome.background).toContain('0.85')
+      // the Sundial chrome is 96% glass: warm paper with only a trace of the desktop
+      expect(chrome.background).toContain('0.96')
       expect(chrome.opacity).toBe('1')
       for (const selector of ['html', 'body', '#root', '[data-testid=app-shell]']) {
         expect(await page.locator(selector).evaluate(el => getComputedStyle(el).backgroundColor)).toBe('rgba(0, 0, 0, 0)')

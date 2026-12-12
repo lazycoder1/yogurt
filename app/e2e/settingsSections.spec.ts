@@ -37,8 +37,9 @@ for (const theme of ['light', 'dark'] as const) {
         await expect(sidebar.locator('button[aria-current="page"]')).toHaveCount(1)
         expect(await sidebar.boundingBox()).toMatchObject({ x: 0, width })
         const content = (await page.locator(section === 'shared-links' ? '[data-testid="shared-links-page"]' : '.settings-scroll').boundingBox())!
-        expect(content.x).toBe(width)
-        expect(content.x + content.width).toBe(await page.evaluate(() => innerWidth))
+        // the reading panel sits inset 6px from the sidebar and the window edge
+        expect(content.x).toBe(width + 6)
+        expect(content.x + content.width).toBe(await page.evaluate(() => innerWidth) - 6)
         await expect(panel.locator('.loading-content:not([data-loading-phase="ready"])')).toHaveCount(0)
         if (section === 'storage') {
           await expect(panel.getByText(`Meetings you remove stay in the Trash for ${TRASH_DAYS} days, then they're deleted for good.`, { exact: true })).toBeVisible()

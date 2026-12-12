@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Teardown, Mac App Store / TestFlight build: the main app (Teardown.app itself).
+  Every other program in the bundle gets entitlements.mas.inherit.plist, except yogurt-mcp (entitlements.mas.mcp.plist).
+  See build/mas/README.md for what each line is for and what the sandbox still blocks.
+  com.apple.application-identifier and com.apple.developer.team-identifier are filled in from the provisioning
+  profile when signing (@electron/osx-sign's preAutoEntitlements), so they are not written here.
+-->
+<plist version="1.0">
+<dict>
+  <!-- required for the Mac App Store and TestFlight -->
+  <key>com.apple.security.app-sandbox</key><true/>
+
+  <!-- Required: without it Electron (Chromium) dies at launch, "bootstrap_check_in TEAM.bundle-id.MachPortRendezvousServer:
+       Permission denied" (tested 2026-12-12): a sandboxed app may only register Mach services under its app group.
+       Electron's MAS guide: TEAM_ID.bundle id. A team-prefixed group needs no registration on macOS; enabling App Groups
+       on the App ID and listing it there is still the safer path (README). Update two puts mcp.sock in its container. -->
+  <key>com.apple.security.application-groups</key>
+  <array>
+    <string>4QW5T392AR.com.lazybuilds.teardown</string>
+  </array>
+
+  <!-- V8. Only enforced with the hardened runtime (off for MAS by default); harmless and keeps parity with the DMG build -->
+  <key>com.apple.security.cs.allow-jit</key><true/>
+
+  <!-- microphone (yogurt-audio, dictation). System/call audio (Core Audio process tap) has no entitlement:
+       it is the NSAudioCaptureUsageDescription prompt only. Screen Recording has no entitlement either. -->
+  <key>com.apple.security.device.audio-input</key><true/>
+
+  <!-- EventKit in yogurt-mac (meeting names, attendees) -->
+  <key>com.apple.security.personal-information.calendars</key><true/>
+
+  <!-- model downloads, Granola OAuth/MCP, link sharing, update checks of the catalog -->
+  <key>com.apple.security.network.client</key><true/>
+  <!-- whisper-server/parakeet-server listen on 127.0.0.1; Granola's OAuth loopback; iPhone companion (Bonjour + TCP) -->
+  <key>com.apple.security.network.server</key><true/>
+
+  <!-- Save/Open panels (export, backup, restore, audio upload, auto-export folder) -->
+  <key>com.apple.security.files.user-selected.read-write</key><true/>
+  <!-- keep the auto-export folder across launches (needs a code change: security-scoped bookmarks) -->
+  <key>com.apple.security.files.bookmarks.app-scope</key><true/>
+
+  <!-- Apple Events: the browser tab's name (call detection) and pausing Music/Spotify while recording.
+       The sandbox needs the targets named. A temporary exception: fine for internal TestFlight, App Review
+       may ask for a justification or reject it (README: "Review risks"). -->
+  <key>com.apple.security.automation.apple-events</key><true/>
+  <key>com.apple.security.temporary-exception.apple-events</key>
+  <array>
+    <string>com.apple.Music</string>
+    <string>com.spotify.client</string>
+    <string>com.apple.Safari</string>
+    <string>com.google.Chrome</string>
+    <string>com.microsoft.edgemac</string>
+    <string>com.brave.Browser</string>
+    <string>company.thebrowser.Browser</string>
+  </array>
+
+  <!-- Granola's local cache (the "you used Granola, import?" hint and local import). Read only. A temporary exception:
+       drop it before App Review if the OAuth/MCP import is enough. -->
+  <key>com.apple.security.temporary-exception.files.home-relative-path.read-only</key>
+  <array>
+    <string>/Library/Application Support/Granola/</string>
+  </array>
+</dict>
+</plist>

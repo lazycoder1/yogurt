@@ -1,5 +1,5 @@
 import { _electron as electron, expect, test, type ElectronApplication, type Page } from '@playwright/test'
-import { existsSync, mkdtempSync, readdirSync, readFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -52,12 +52,12 @@ test('first run records as soon as speech and speakers are in; notes say they ar
     await expect.poll(async () => (await page.evaluate((id) => window.yogurt.transcript.get(id), id)).length, { timeout: 30_000 }).toBeGreaterThanOrEqual(2)
     await page.getByTestId('note-stop').click()
     await page.getByRole('tab', { name: 'Summary', exact: true }).click()
-    await expect(page.getByTestId('note-enhanced-model-download')).toContainText("Your summary is waiting for Yogurt's AI to download.")
+    await expect(page.getByTestId('note-enhanced-model-download')).toContainText("Your summary is waiting for Teardown's AI to download.")
     // a question waits too, and says why (never as if notes were being written)
     await page.getByTestId('chat-open').click()
     await page.getByTestId('chat-input').fill('What was decided?')
     await page.getByTestId('chat-input').press('Enter')
-    await expect(page.getByTestId('chat-turn').last()).toContainText("Your question is waiting for Yogurt's AI to download.")
+    await expect(page.getByTestId('chat-turn').last()).toContainText("Your question is waiting for Teardown's AI to download.")
     await expect(page.getByTestId('chat-turn').last()).not.toContainText('Generating notes')
     // the notes model lands: the notes are written without anyone asking, and the question is answered
     await expect(page.getByTestId('note-enhanced')).toHaveAttribute('data-status', 'done', { timeout: 60_000 })
@@ -75,13 +75,13 @@ const settingsOf = (dir: string) => JSON.parse(readFileSync(join(dir, 'settings.
 const firstRun = { YOGURT_FAKE_PERMISSIONS: 'unknown', YOGURT_FAKE_CALENDAR: 'notDetermined' }
 const focus = (page: Page) => page.evaluate(() => window.dispatchEvent(new Event('focus')))
 
-test('a slow start shows the launch screen until Yogurt is ready, then goes', async () => {
+test('a slow start shows the launch screen until Teardown is ready, then goes', async () => {
   const userData = mkdtempSync(join(tmpdir(), 'yogurt-e2e-'))
   const app = await launchWith(userData, { YOGURT_FAKE_BOOT_MS: '2000' })
   try {
     const page = await app.firstWindow()
     await expect(page.getByTestId('boot-screen')).toBeVisible()
-    await expect(page.getByTestId('boot-screen')).toHaveAttribute('aria-label', 'Yogurt')
+    await expect(page.getByTestId('boot-screen')).toHaveAttribute('aria-label', 'Teardown')
     await expect(page.getByTestId('home')).toBeVisible({ timeout: 15_000 })
     await expect(page.getByTestId('boot-screen')).toHaveCount(0)
   } finally { await app.close() }
@@ -97,7 +97,7 @@ test('a quick start goes straight to home, with the launch screen gone', async (
   } finally { await app.close() }
 })
 
-test('the welcome says what Yogurt is on one screen, and Get started goes on to the permissions', async () => {
+test('the welcome says what Teardown is on one screen, and Get started goes on to the permissions', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'yogurt-e2e-'))
   const app = await launchWith(dir, firstRun)
   try {
@@ -106,12 +106,12 @@ test('the welcome says what Yogurt is on one screen, and Get started goes on to 
     await expect(intro.getByRole('heading')).toHaveText('Take note.')
     await expect(page.getByTestId('intro-next')).toBeFocused()
     await expect(page.getByTestId('intro-next')).toHaveText('Get started')
-    await expect(page.getByRole('img', { name: 'Step 1 of 5', exact: true })).toBeVisible()
+    await expect(page.getByRole('img', { name: 'Step 1 of 6', exact: true })).toBeVisible()
     await page.getByTestId('intro-next').click()
     await expect(page.getByTestId('onboarding-step')).toHaveAttribute('data-step', 'record')
     await expect.poll(() => settingsOf(dir).introSeen).toBe(true)
     // no account, no terms, no login step: only what the Mac needs
-    await expect(page.getByRole('img', { name: 'Step 2 of 5', exact: true })).toBeVisible()
+    await expect(page.getByRole('img', { name: 'Step 2 of 6', exact: true })).toBeVisible()
   } finally { await app.close() }
   // reopened halfway (say, after a restart for a permission): straight back to the permissions
   const again = await launchWith(dir, firstRun)
@@ -154,7 +154,7 @@ test('every permission step leads with what it gives, Allow asks the Mac, and Ac
     expect(await fake(app, 'permissions')).toMatchObject({ mic: 'granted', systemAudio: 'unknown' })
     for (const kind of ['systemAudio', 'calendar', 'notifications']) {
       await expect(step).toHaveAttribute('data-kind', kind)
-      await expect(page.getByTestId('step-title')).not.toHaveText(/^Can Yogurt/)
+      await expect(page.getByTestId('step-title')).not.toHaveText(/^Can (Yogurt|Teardown)/)
       await expect(page.getByTestId('step-later')).toHaveText('Not now')
       await expect(page.getByTestId('step-allow')).toHaveText('Allow')
       await page.getByTestId('step-allow').click()
@@ -171,14 +171,17 @@ test('every permission step leads with what it gives, Allow asks the Mac, and Ac
     // only System Settings turns it on: the pane opens, with where to click
     await expect(page.getByTestId('settings-guide')).toBeVisible()
     await expect(page.getByTestId('settings-window-art')).toContainText('Accessibility')
-    await expect(page.getByTestId('step-title')).toHaveText('Turn on Yogurt in System Settings')
-    await expect(page.getByTestId('step-reason')).toHaveText('In Accessibility, find Yogurt and turn it on.')
+    await expect(page.getByTestId('step-title')).toHaveText('Turn on Teardown in System Settings')
+    await expect(page.getByTestId('step-reason')).toHaveText('In Accessibility, find Teardown and turn it on.')
     expect((await fake(app, 'main') as { systemSettings: string[] }).systemSettings).toEqual([expect.stringContaining('Privacy_Accessibility')])
     // turned on there: noticed without a click (the poll), and Continue goes on
     await fake(app, 'permission', ['accessibility', 'granted'])
     await expect(page.getByTestId('step-title')).toHaveText('All set', { timeout: 5000 })
     await expect(page.getByTestId('step-allow')).toHaveText('Continue')
     await page.getByTestId('step-allow').click()
+    // then how Teardown works, once
+    await expect(page.getByTestId('teardown-intro')).toBeVisible()
+    await page.getByTestId('teardown-continue').click()
     await expect(page.getByTestId('home')).toBeVisible({ timeout: 15_000 })
     expect(await fake(app, 'permissions')).toEqual({ mic: 'granted', systemAudio: 'granted', calendar: 'granted', notifications: 'granted', accessibility: 'granted', screen: 'granted' })
     // open at login is never asked, and stays off
@@ -188,7 +191,7 @@ test('every permission step leads with what it gives, Allow asks the Mac, and Ac
   } finally { await app.close() }
 })
 
-test('turned off before: the step says so, opens System Settings with the guide, notices it on return, and can reopen Yogurt', async () => {
+test('turned off before: the step says so, opens System Settings with the guide, notices it on return, and can reopen Teardown', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'yogurt-e2e-'))
   const app = await launchWith(dir, { YOGURT_FAKE_PERMISSIONS: 'denied', YOGURT_FAKE_CALENDAR: 'granted' })
   try {
@@ -200,7 +203,7 @@ test('turned off before: the step says so, opens System Settings with the guide,
     await expect(page.getByTestId('step-access-status')).toContainText('only System Settings can turn it on')
     await page.getByTestId('step-allow').click()
     await expect(page.getByTestId('settings-guide')).toBeVisible()
-    await expect(page.getByTestId('step-reason')).toHaveText('In Microphone, find Yogurt and turn it on.')
+    await expect(page.getByTestId('step-reason')).toHaveText('In Microphone, find Teardown and turn it on.')
     await expect(page.getByTestId('settings-window-art')).toContainText('Microphone')
     expect((await fake(app, 'main') as { systemSettings: string[] }).systemSettings).toEqual([expect.stringContaining('Privacy_Microphone')])
     await page.getByText('Still not working?', { exact: true }).click()
@@ -215,7 +218,7 @@ test('turned off before: the step says so, opens System Settings with the guide,
     await expect(page.getByTestId('step-allow')).toHaveText('Open System Settings')
     // the call audio pane, and its own list
     await page.getByTestId('step-allow').click()
-    await expect(page.getByTestId('step-reason')).toContainText('under System Audio Recording Only, turn on Yogurt.')
+    await expect(page.getByTestId('step-reason')).toContainText('under System Audio Recording Only, turn on Teardown.')
     await page.getByTestId('step-later').click()
     await expect(page.getByTestId('onboarding-step')).toHaveAttribute('data-step', 'notifications')
   } finally { await app.close() }
@@ -228,6 +231,7 @@ test('"Not now" everywhere: home lists what is missing, essentials first, and ca
     const page = await app.firstWindow()
     await page.getByTestId('intro-next').click()
     for (let i = 0; i < 4; i++) await page.getByTestId('step-later').click()
+    await page.getByTestId('teardown-continue').click()
     await expect(page.getByTestId('home')).toBeVisible({ timeout: 15_000 })
     await page.getByTestId('finish-setup-open').click()
     const items = page.getByTestId('finish-setup-item')
@@ -310,12 +314,13 @@ test('starting a recording without the mic says so under the note, with a button
     const page = await app.firstWindow()
     await page.getByTestId('intro-next').click()
     await page.getByTestId('step-later').click()
+    await page.getByTestId('teardown-continue').click()
     await expect(page.getByTestId('home')).toBeVisible({ timeout: 15_000 })
     await fake(app, 'permission', ['systemAudio', 'unknown'])
     await page.getByTestId('new-note').or(page.getByTestId('past-empty').getByRole('button')).first().click()
     const hint = page.getByTestId('rec-hint')
     await expect(hint).toHaveAttribute('data-code', 'no-mic')
-    await expect(hint).toContainText("Yogurt can't hear your mic.")
+    await expect(hint).toContainText("Teardown can't hear your mic.")
     // call audio was never asked: asked as the recording started (the fake Mac says yes), so no message for it
     await expect.poll(async () => (await fake(app, 'permissions') as Record<string, string>).systemAudio).toBe('granted')
     await hint.getByTestId('rec-hint-fix').click()
@@ -333,12 +338,104 @@ test('a "no" at the Mac\'s prompt when recording starts says so too', async () =
   const app = await launchWith(dir, { YOGURT_FAKE_PERMISSIONS: 'granted', YOGURT_FAKE_ANSWER: 'deny' })
   try {
     const page = await app.firstWindow()
-    // nothing to ask: the intro, then home
+    // nothing to ask: the intro, how Teardown works, then home
     await page.getByTestId('intro-next').click()
+    await page.getByTestId('teardown-continue').click()
     await expect(page.getByTestId('home')).toBeVisible({ timeout: 15_000 })
     await fake(app, 'permission', ['systemAudio', 'unknown'])
     await page.getByTestId('new-note').or(page.getByTestId('past-empty').getByRole('button')).first().click()
     await expect(page.getByTestId('rec-hint')).toHaveAttribute('data-code', 'no-system-audio')
     await expect(page.getByTestId('rec-hint-fix')).toBeVisible()
   } finally { await app.close() }
+})
+
+// ---- Teardown: Screen Recording asked up front, and how the freeze works ----
+
+test('Screen Recording has its own screen right after the mic and call audio: it says what the freeze is, Allow asks the Mac', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'yogurt-e2e-'))
+  const app = await launchWith(dir, { YOGURT_FAKE_PERMISSIONS: 'granted', YOGURT_FAKE_SCREEN: 'unknown' })
+  try {
+    const page = await app.firstWindow()
+    await page.getByTestId('intro-next').click()
+    const step = page.getByTestId('onboarding-step')
+    await expect(step).toHaveAttribute('data-step', 'freeze')
+    await expect(step).toHaveAttribute('data-kind', 'screen')
+    await expect(page.getByTestId('step-title')).toHaveText('Freeze your screen')
+    await expect(page.getByTestId('step-reason')).toHaveText('Freeze your screen during a recording, mark it up and save it to the meeting. Teardown takes a picture only when you freeze it.')
+    await expect(page.getByTestId('freeze-art')).toBeVisible()
+    await expect(page.getByTestId('step-later')).toHaveText('Not now')
+    await page.getByTestId('step-allow').click()
+    expect((await fake(app, 'permissions') as Record<string, string>).screen).toBe('granted')
+    await expect(page.getByTestId('teardown-intro')).toBeVisible()
+  } finally { await app.close() }
+})
+
+test('Screen Recording can be put off: setup still finishes, and Finish setup lists it with the essentials', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'yogurt-e2e-'))
+  const app = await launchWith(dir, { YOGURT_FAKE_PERMISSIONS: 'granted', YOGURT_FAKE_SCREEN: 'unknown', YOGURT_FAKE_NOTIFICATIONS: 'unknown' })
+  try {
+    const page = await app.firstWindow()
+    await page.getByTestId('intro-next').click()
+    await expect(page.getByTestId('onboarding-step')).toHaveAttribute('data-step', 'freeze')
+    await page.getByTestId('step-later').click()
+    await expect(page.getByTestId('onboarding-step')).toHaveAttribute('data-step', 'notifications')
+    await page.getByTestId('step-later').click()
+    await page.getByTestId('teardown-continue').click()
+    await expect(page.getByTestId('home')).toBeVisible({ timeout: 15_000 })
+    expect(settingsOf(dir)).toMatchObject({ welcomed: true, teardownSeen: true })
+    await page.getByTestId('finish-setup-open').click()
+    const items = page.getByTestId('finish-setup-item')
+    await expect(items).toHaveCount(2)
+    await expect(items.nth(0)).toHaveAttribute('data-kind', 'screen')
+    await expect(items.nth(0).getByTestId('finish-setup-detail')).toHaveText('Freezes your screen to mark it up.')
+    await expect(items.nth(1)).toHaveAttribute('data-kind', 'notifications')
+  } finally { await app.close() }
+})
+
+test('how Teardown works: the freeze shortcut, the pill button, mark up and save, and a way to Settings → AI apps', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'yogurt-e2e-'))
+  const app = await launchWith(dir, { YOGURT_FAKE_PERMISSIONS: 'granted' })
+  try {
+    const page = await app.firstWindow()
+    await page.getByTestId('intro-next').click()
+    const intro = page.getByTestId('teardown-intro')
+    await expect(intro.getByTestId('step-title')).toHaveText('Freeze, mark up, save')
+    await expect(page.getByTestId('teardown-continue')).toBeFocused()
+    await expect(page.getByRole('img', { name: 'Step 2 of 2', exact: true })).toBeVisible()
+    // the keys come from FREEZE_SHORTCUT (Alt+Shift+3), written the Mac's way
+    await expect(page.getByTestId('teardown-keys')).toHaveText('⌥⇧3')
+    await expect(page.getByTestId('teardown-way-shortcut')).toHaveText('Press ⌥⇧3 during a recording')
+    await expect(page.getByTestId('teardown-way-pill')).toContainText('screenshot button on the minimized recording pill')
+    await expect(page.getByTestId('teardown-way-pill').locator('svg')).toHaveCount(1)
+    await expect(page.getByTestId('teardown-way-save')).toContainText('the capture lands in the transcript')
+    await expect(page.getByTestId('teardown-ai-apps')).toContainText('Settings → AI apps')
+    await page.getByTestId('teardown-open-ai-apps').click()
+    await expect(page.getByTestId('ai-apps')).toBeVisible({ timeout: 15_000 })
+    expect(await page.evaluate(() => window.yogurt.nav.current())).toBe('/settings/connections')
+    expect(settingsOf(dir)).toMatchObject({ welcomed: true, teardownSeen: true })
+  } finally { await app.close() }
+})
+
+test('someone who finished setup before Teardown sees only its screen, once, and is asked for nothing again', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'yogurt-e2e-'))
+  writeFileSync(join(dir, 'settings.json'), JSON.stringify({ welcomed: true, introSeen: true }))
+  const env = { YOGURT_FAKE_PERMISSIONS: 'unknown', YOGURT_FAKE_SCREEN: 'unknown' }
+  const app = await launchWith(dir, env)
+  try {
+    const page = await app.firstWindow()
+    await expect(page.getByTestId('teardown-intro')).toBeVisible()
+    await expect(page.getByTestId('intro-page')).toHaveCount(0)
+    await expect(page.getByTestId('onboarding-step')).toHaveCount(0)
+    // a single screen needs no step bar
+    await expect(page.locator('.ob-steps')).toHaveCount(0)
+    await page.getByTestId('teardown-continue').click()
+    await expect(page.getByTestId('home')).toBeVisible({ timeout: 15_000 })
+    expect(settingsOf(dir)).toMatchObject({ welcomed: true, teardownSeen: true })
+  } finally { await app.close() }
+  const again = await launchWith(dir, env)
+  try {
+    const page = await again.firstWindow()
+    await expect(page.getByTestId('home')).toBeVisible({ timeout: 15_000 })
+    await expect(page.getByTestId('onboarding')).toHaveCount(0)
+  } finally { await again.close() }
 })

@@ -1,3 +1,4 @@
+import { productName } from '../shared/project'
 import { utilityProcess, type UtilityProcess } from 'electron'
 import { CANCEL_MODEL, outOfGraphicsMemory, type EngineEvent, type EngineMessage, type EngineRequest } from '../shared/engine-protocol'
 export { outOfGraphicsMemory }
@@ -169,7 +170,7 @@ export class UtilityEngine implements Engine {
       // off wins: without the card is without it, whichever build
       ...(this.cpuOnly ? { YOGURT_ENGINE_GPU: 'off' } : vulkan ? { YOGURT_ENGINE_GPU: 'vulkan' } : {}),
     } : undefined
-    const proc = utilityProcess.fork(this.workerPath, [], { serviceName: 'Yogurt Notes', ...(env ? { env } : {}) })
+    const proc = utilityProcess.fork(this.workerPath, [], { serviceName: `${productName} Notes`, ...(env ? { env } : {}) })
     this.loaded = false
     proc.on('message', (e: EngineEvent) => {
       if (e.type === 'log') { console[e.level]('NOTES', e.text); return }

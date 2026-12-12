@@ -141,12 +141,13 @@ test('the compact calendar keeps its original type and geometry with distinct se
     const week = page.locator('.agenda-week')
     for (const colorScheme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
-      const fill = 'rgb(111, 0, 255)', white = 'rgb(255, 255, 255)'
+      // the Sundial primary: orange with dark ink (white on it would fail contrast)
+      const fill = colorScheme === 'dark' ? 'rgb(240, 155, 82)' : 'rgb(240, 145, 58)', ink = 'rgb(37, 28, 19)'
       for (const id of ['new-note', 'recording-choices']) {
         const control = page.getByTestId(id)
         await expect(control).toHaveCSS('background-color', fill)
-        await expect(control).toHaveCSS('color', white)
-        await expect(control.locator('svg')).toHaveCSS('stroke', white)
+        await expect(control).toHaveCSS('color', ink)
+        await expect(control.locator('svg')).toHaveCSS('stroke', ink)
       }
       const clear = 'rgba(0, 0, 0, 0)'
       const layer = (b: typeof week, which: '::before' | '::after') =>
@@ -155,7 +156,7 @@ test('the compact calendar keeps its original type and geometry with distinct se
       await today.click()
       // Today is the only filled day, whether or not it is selected.
       await expect(today.locator('b')).toHaveCSS('background-color', fill)
-      await expect(today.locator('b')).toHaveCSS('color', white)
+      await expect(today.locator('b')).toHaveCSS('color', ink)
       await expect(today.locator('b')).toHaveCSS('font-size', '11px')
       await expect(today.locator('b')).toHaveCSS('width', '26px')
       await expect(today.locator('b')).toHaveCSS('height', '26px')

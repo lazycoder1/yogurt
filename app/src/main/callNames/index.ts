@@ -1,3 +1,4 @@
+import { productName } from '../../shared/project'
 import type { RecordingStart } from '../meeting'
 import type { Meeting, Store } from '../store'
 import { markedOther, nameFor, norm, othersIn, type CallSample } from './attribute'
@@ -136,7 +137,7 @@ export function hookCallNames(p: {
     }
     const kind = kindFor(l.app, l.windows, s.app)
     if (!kind) {
-      const why = `${l.app} is not a call app Yogurt reads`
+      const why = `${l.app} is not a call app ${productName} reads`
       if (!s.errors.has(why)) { s.errors.add(why); log(`call names: ${why}`) }
       return
     }

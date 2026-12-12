@@ -1,3 +1,4 @@
+import { productName } from '../../shared/project'
 import { isLocale, LOCALES } from '../../shared/i18n'
 import { MAX_TERM, MAX_TERMS } from '../../shared/jargon'
 import { WHISPER_CODES, spokenLanguageName } from '../../shared/spoken'
@@ -26,8 +27,8 @@ export const changeTools: Tool[] = [
   tool('delete_folder', 'Deletes a folder. Its meetings stay, just no longer filed in it.', { folder }, ['folder'], true),
   tool('add_to_folder', 'Files a meeting in a folder (a meeting can be in several).', { folder, id }, ['folder', 'id']),
   tool('remove_from_folder', 'Takes a meeting out of a folder. The meeting stays.', { folder, id }, ['folder', 'id']),
-  tool('accept_folder_suggestion', "Files a meeting in the folder Yogurt suggests for it (get_meeting's suggested_folder).", { id }, ['id']),
-  tool('dismiss_folder_suggestion', 'Turns down the folder Yogurt suggests for a meeting, so it stops offering it.', { id }, ['id']),
+  tool('accept_folder_suggestion', `Files a meeting in the folder ${productName} suggests for it (get_meeting's suggested_folder).`, { id }, ['id']),
+  tool('dismiss_folder_suggestion', `Turns down the folder ${productName} suggests for a meeting, so it stops offering it.`, { id }, ['id']),
   tool('rename_meeting', "Gives a meeting the person's own title.", { id, title: { type: 'string', description: 'At most 200 characters' } }, ['id', 'title']),
   tool('set_attendees', 'Sets who was in a meeting, replacing the list. Unedited summaries are written again with the new people.',
     { id, attendees: { type: 'array', description: `At most ${PEOPLE_MAX}`, items: { type: 'object', properties: { name: { type: 'string' }, email: { type: 'string' } }, required: ['name'] } } }, ['id', 'attendees'], true),
@@ -40,16 +41,16 @@ export const changeTools: Tool[] = [
     { event_id: { type: 'string' }, date: { type: 'string', description: "The event's day, like 2026-11-03 (today or tomorrow when left out)" } }, ['event_id']),
   tool('set_my_notes', "Writes the person's own notes for a meeting (Markdown). mode \"replace\" (default) replaces them, \"append\" adds after them.",
     { id, markdown: { type: 'string' }, mode: { type: 'string', enum: ['replace', 'append'] } }, ['id', 'markdown'], true),
-  tool('set_summary', "Replaces Yogurt's written summary of a meeting with this Markdown. It counts as the person's edit, so Yogurt won't rewrite it by itself.",
+  tool('set_summary', `Replaces ${productName}'s written summary of a meeting with this Markdown. It counts as the person's edit, so ${productName} won't rewrite it by itself.`,
     { id, markdown: { type: 'string' } }, ['id', 'markdown'], true),
-  tool('rewrite_summary', "Has Yogurt write a meeting's summary again from its transcript and notes, like its Write again button, optionally with an instruction (\"shorter\", \"focus on decisions\"). It replaces the summary there is, and takes a while: get_meeting shows it once done.",
+  tool('rewrite_summary', `Has ${productName} write a meeting's summary again from its transcript and notes, like its Write again button, optionally with an instruction ("shorter", "focus on decisions"). It replaces the summary there is, and takes a while: get_meeting shows it once done.`,
     { id, instruction: { type: 'string', description: `At most ${REWRITE_NOTE_MAX} characters` } }, ['id'], true),
-  tool('start_recording', "Starts taking notes of a call now: Yogurt records the microphone and the call's sound on this computer and transcribes it. Optional title, or event_id (from upcoming_meetings) to take notes for that calendar event. Only one recording at a time. The person should have asked for it: everyone in the call should know they are recorded.",
+  tool('start_recording', `Starts taking notes of a call now: ${productName} records the microphone and the call's sound on this computer and transcribes it. Optional title, or event_id (from upcoming_meetings) to take notes for that calendar event. Only one recording at a time. The person should have asked for it: everyone in the call should know they are recorded.`,
     { title: { type: 'string', description: 'At most 200 characters' }, event_id: { type: 'string' } }),
   tool('pause_recording', 'Pauses the recording (id: the meeting recording now, the one recording when left out).', { id }),
   tool('resume_recording', 'Carries on a paused recording.', { id }),
   tool('stop_recording', 'Stops the recording. Transcription and summary follow the saved timing choices.', { id }, [], true),
-  tool('set_custom_words', `Sets the custom words Yogurt spells right in transcripts and notes (names, products, acronyms), replacing the list: at most ${MAX_TERMS}, each at most ${MAX_TERM} characters. Gives the list kept.`,
+  tool('set_custom_words', `Sets the custom words ${productName} spells right in transcripts and notes (names, products, acronyms), replacing the list: at most ${MAX_TERMS}, each at most ${MAX_TERM} characters. Gives the list kept.`,
     { words: { type: 'array', items: { type: 'string' } } }, ['words'], true),
   tool('set_spoken_language', 'Sets the language spoken in meetings: "en" (English only, the most accurate for English), another language\'s code ("es", "de"…: the most accurate for meetings all in that language) or "multi" (any language, heard per meeting).',
     { language: { type: 'string', enum: [...WHISPER_CODES, 'multi'] } }, ['language']),
@@ -57,14 +58,14 @@ export const changeTools: Tool[] = [
     { timing: { type: 'string', enum: ['live', 'after-call', 'manual'] } }, ['timing']),
   tool('set_summary_timing', 'Sets when future recordings are summarized.',
     { timing: { type: 'string', enum: ['after-call', 'manual'] } }, ['timing']),
-  tool('set_summary_language', `Sets the language Yogurt writes new summaries in: a language id (${LOCALES.map((l) => l.id).join(', ')}), or "" for each meeting's own language.`,
+  tool('set_summary_language', `Sets the language ${productName} writes new summaries in: a language id (${LOCALES.map((l) => l.id).join(', ')}), or "" for each meeting's own language.`,
     { language: { type: 'string' } }, ['language']),
 ]
 
 const saved = (what: string, r: SaveOutcome) => {
   if (r === 'saved') return
-  throw new Refusal(r === 'busy' ? `Yogurt is writing this meeting's summary right now. Try again once it's done.`
-    : r === 'too-long' ? `That ${what} is too long: at most ${NOTES_MAX} characters.` : `Yogurt couldn't save the ${what}. Try again.`)
+  throw new Refusal(r === 'busy' ? `${productName} is writing this meeting's summary right now. Try again once it's done.`
+    : r === 'too-long' ? `That ${what} is too long: at most ${NOTES_MAX} characters.` : `${productName} couldn't save the ${what}. Try again.`)
 }
 
 export function changeHandlers({ d, meetingOf, folderOf, summary, log }: Ctx): Record<string, (a: Args) => Promise<string>> {
@@ -76,8 +77,8 @@ export function changeHandlers({ d, meetingOf, folderOf, summary, log }: Ctx): R
   const recordingOf = (a: Args) => {
     const want = str(a, 'id', { max: 64 })
     const cur = d.app.recording()
-    if (!cur) throw new Refusal('Yogurt is not recording.')
-    if (want && want !== cur.id) throw new Refusal(`That meeting is not the one recording. Yogurt is recording ${JSON.stringify(cur.title)} (${cur.id}).`)
+    if (!cur) throw new Refusal(`${productName} is not recording.`)
+    if (want && want !== cur.id) throw new Refusal(`That meeting is not the one recording. ${productName} is recording ${JSON.stringify(cur.title)} (${cur.id}).`)
     return cur
   }
   const ok = (v: object) => JSON.stringify(v, null, 2)
@@ -115,25 +116,25 @@ export function changeHandlers({ d, meetingOf, folderOf, summary, log }: Ctx): R
       const m = meetingOf(a.id)
       const sug = s.folderSuggestion(m.id)
       const f = !s.foldersOf(m.id).length && sug.state === 'pending' && sug.folderId ? s.folder(sug.folderId) : undefined
-      if (!f) throw new Refusal('Yogurt has no folder suggestion for this meeting. add_to_folder files it anywhere.')
+      if (!f) throw new Refusal(`${productName} has no folder suggestion for this meeting. add_to_folder files it anywhere.`)
       s.addToFolder(f.id, m.id); folders()
       return ok(summary(s.meeting(m.id)!))
     },
     async dismiss_folder_suggestion(a) {
       const m = meetingOf(a.id)
       s.dismissFolderSuggestion(m.id); folders()
-      return 'Yogurt no longer suggests a folder for this meeting.'
+      return `${productName} no longer suggests a folder for this meeting.`
     },
     async rename_meeting(a) {
       const m = meetingOf(a.id)
       const title = str(a, 'title', { max: TITLE_MAX, required: true })!
-      if (!d.app.rename(m.id, title)) throw new Refusal("Yogurt couldn't rename that meeting.")
+      if (!d.app.rename(m.id, title)) throw new Refusal(`${productName} couldn't rename that meeting.`)
       return ok(summary(s.meeting(m.id)!))
     },
     async set_attendees(a) {
       const m = meetingOf(a.id)
       const who = people(list(a, 'attendees', { max: PEOPLE_MAX, required: true })!, 'attendees')
-      if (!d.app.setAttendees(m.id, who)) throw new Refusal("Yogurt couldn't change who was in that meeting.")
+      if (!d.app.setAttendees(m.id, who)) throw new Refusal(`${productName} couldn't change who was in that meeting.`)
       return ok(summary(s.meeting(m.id)!))
     },
     async link_calendar_event(a) {
@@ -152,7 +153,7 @@ export function changeHandlers({ d, meetingOf, folderOf, summary, log }: Ctx): R
       const m = meetingOf(a.id)
       const r = d.app.trash(m.id)
       if (r === 'recording') throw new Refusal('That meeting is recording. Stop it first (stop_recording).')
-      if (r !== 'trashed') throw new Refusal("Yogurt couldn't move that meeting to the Trash right now. Try again in a moment.")
+      if (r !== 'trashed') throw new Refusal(`${productName} couldn't move that meeting to the Trash right now. Try again in a moment.`)
       return `Moved ${JSON.stringify(m.title)} to the Trash. restore_meeting brings it back for 30 days.`
     },
     async restore_meeting(a) {
@@ -187,17 +188,17 @@ export function changeHandlers({ d, meetingOf, folderOf, summary, log }: Ctx): R
       const m = meetingOf(a.id)
       if (m.state === 'recording') throw new Refusal('That meeting is recording. Its summary is written once it stops.')
       const instruction = str(a, 'instruction', { max: REWRITE_NOTE_MAX }) ?? ''
-      if (d.app.rewriteSummary(m.id, instruction) === 'busy') throw new Refusal('Yogurt is still working on this meeting (its transcript or summary). Try again once it is done.')
-      return d.app.notesReady() ? 'Yogurt is writing the summary again. get_meeting shows it once done, usually within a minute or two.'
-        : "Yogurt will write the summary once its notes model has downloaded."
+      if (d.app.rewriteSummary(m.id, instruction) === 'busy') throw new Refusal(`${productName} is still working on this meeting (its transcript or summary). Try again once it is done.`)
+      return d.app.notesReady() ? `${productName} is writing the summary again. get_meeting shows it once done, usually within a minute or two.`
+        : `${productName} will write the summary once its notes model has downloaded.`
     },
     async start_recording(a) {
       const title = str(a, 'title', { max: TITLE_MAX })
       const eventId = str(a, 'event_id', { max: 1024 })
       const cur = d.app.recording()
-      if (cur) throw new Refusal(`Yogurt is already recording ${JSON.stringify(cur.title)} (${cur.id}). Stop it first (stop_recording).`)
+      if (cur) throw new Refusal(`${productName} is already recording ${JSON.stringify(cur.title)} (${cur.id}). Stop it first (stop_recording).`)
       const r = await d.app.startRecording({ ...(title ? { title } : {}), ...(eventId ? { eventId } : {}) })
-      if ('error' in r) throw new Refusal(r.error === 'gone' ? 'That event is not coming up on the calendar any more. upcoming_meetings gives the events.' : "Yogurt couldn't start recording. Try again.")
+      if ('error' in r) throw new Refusal(r.error === 'gone' ? 'That event is not coming up on the calendar any more. upcoming_meetings gives the events.' : `${productName} couldn't start recording. Try again.`)
       log(`start_recording made ${r.id}`)
       return ok({ ...summary(s.meeting(r.id)!), recording: true })
     },
@@ -213,8 +214,8 @@ export function changeHandlers({ d, meetingOf, folderOf, summary, log }: Ctx): R
     },
     async stop_recording(a) {
       const m = recordingOf(a)
-      if (!d.app.stopRecording(m.id)) throw new Refusal("Yogurt couldn't stop the recording. Try again.")
-      return `Stopped recording ${JSON.stringify(m.title)} (${m.id}). Yogurt is finishing the transcript and writing the summary: get_meeting shows them once done.`
+      if (!d.app.stopRecording(m.id)) throw new Refusal(`${productName} couldn't stop the recording. Try again.`)
+      return `Stopped recording ${JSON.stringify(m.title)} (${m.id}). ${productName} is finishing the transcript and writing the summary: get_meeting shows them once done.`
     },
     async set_custom_words(a) {
       const words = list(a, 'words', { max: MAX_TERMS, required: true })!

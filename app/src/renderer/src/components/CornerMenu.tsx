@@ -116,7 +116,7 @@ export function CornerMenu({ visible, section, recording, go, shortcuts }: { vis
         </Tooltip.Root>
         <Menu.Portal>
           <Menu.Positioner side="top" align="start" sideOffset={8} collisionPadding={8} positionMethod="fixed" className="corner-position">
-            <Menu.Popup aria-label={t('Yogurt menu')} data-testid="corner-menu" data-motion="instant" className="menu-entry workspace-menu corner-menu"
+            <Menu.Popup aria-label={t('{product} menu')} data-testid="corner-menu" data-motion="instant" className="menu-entry workspace-menu corner-menu"
               data-suppress-hover={entering || undefined} onPointerMove={event => {
                 if (entering && (event.movementX || event.movementY)) setEntering(false)
               }}
@@ -141,7 +141,7 @@ export function CornerMenu({ visible, section, recording, go, shortcuts }: { vis
                   {recording && <span className="corner-detail">{t('You can restart after recording')}</span>}</span>
                 {rowDot}
               </Menu.Item>}
-              {restart === 'ready' && failed && <p className="corner-detail" role="alert">{t("Yogurt couldn't restart. Try again.")}</p>}
+              {restart === 'ready' && failed && <p className="corner-detail" role="alert">{t("{product} couldn't restart. Try again.")}</p>}
             </Menu.Popup>
           </Menu.Positioner>
         </Menu.Portal>

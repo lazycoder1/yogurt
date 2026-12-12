@@ -8,7 +8,12 @@ enum DictationTarget {
     var allowsSound: Bool { self != .protected }
 
     static func current() -> Self {
+        #if MAS
+        // the sandbox refuses Accessibility's server, so the focused field can't be read: allowed to press keys, paste
+        let target = classify(secureInput: IsSecureEventInputEnabled(), trusted: canPostKeys(), focused: { nil })
+        #else
         let target = classify(secureInput: IsSecureEventInputEnabled(), trusted: AXIsProcessTrusted(), focused: focusedControl)
+        #endif
         return IsSecureEventInputEnabled() ? .protected : target
     }
 

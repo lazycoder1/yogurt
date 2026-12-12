@@ -30,12 +30,12 @@ it('uses the seven folder inks on the note and always-dark preview', async () =>
   expect(css).toContain('.widget [data-folder-color] { color-scheme:dark; }')
   const theme = readFileSync(new URL('../src/renderer/src/styles.css', import.meta.url), 'utf8')
   const accents = [...theme.matchAll(/--accent: (#[\dA-F]{6});/g)].map(match => match[1])
-  expect(accents).toEqual(['#6F00FF', '#B780FF'])
-  expect(theme).toContain('.line-who[data-folder-color=violet] { background:var(--bg)')
+  expect(accents).toEqual(['#94480F', '#FBB579'])
+  expect(theme).toContain('.line-who[data-folder-color=violet] { background:var(--reading-surface,var(--bg))')
   // The charcoal recorder's names sit straight on the pill, never on a white chip.
   expect(theme).not.toMatch(/widget-preview-speaker[^{]*\{[^}]*background/)
   const violetBackgrounds = [...theme.matchAll(/--bg: (#[\dA-F]{6});/g)].map(match => match[1])
-  expect(violetBackgrounds).toEqual(['#FFFFFF', '#18191D', '#FFFFFF', '#1B1B1D'])
+  expect(violetBackgrounds).toEqual(['#FFFDFA', '#201E1B'])
   const palettes = accents.map((accent, i) => [accent, ...inks.map(m => m[i + 2])])
   const luminance = (hex: string) => {
     const rgb = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(c => c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4)
@@ -45,9 +45,10 @@ it('uses the seven folder inks on the note and always-dark preview', async () =>
   for (const [i, palette] of palettes.entries()) {
     expect(palette).toHaveLength(7)
     // Names sit outside bubbles: note canvas and a lighter worst-case dark preview.
-    const surfaces = i === 0 ? ['#FFFFFF'] : ['#242426', '#333335', '#39393C']
+    // light: page and card; dark: page, card (the note) and the floating surface, the lightest
+    const surfaces = i === 0 ? ['#FFFDFA', '#FFFFFF'] : ['#201E1B', '#292621', '#312E28']
     for (const [index, colour] of palette.entries()) {
-      for (const background of index === 0 ? [violetBackgrounds[i], violetBackgrounds[i + 2]] : surfaces) {
+      for (const background of index === 0 ? [violetBackgrounds[i], ...surfaces] : surfaces) {
         const a = luminance(colour), b = luminance(background)
         expect((Math.max(a, b) + .05) / (Math.min(a, b) + .05), `${colour} on ${background}`).toBeGreaterThanOrEqual(4.5)
       }

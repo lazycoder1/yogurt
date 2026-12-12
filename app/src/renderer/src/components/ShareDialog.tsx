@@ -163,7 +163,7 @@ export function ShareDialog({ id, onClose }: { id: string; onClose(): void }) {
         </>}
         {linked && !view.available && <p className="share-unavailable">{t('Meeting deleted. This link is still shared until you stop sharing or it expires.')}</p>}
       </div>}
-      {(summaryFailed || failed || problem && problem !== 'expired' && problem !== 'busy') && <p role="alert" className="share-error">{summaryFailed ? t("Yogurt couldn't finish the summary.") : failed ? view ? t("Couldn't finish. Your note is still saved here.") : t("Couldn't load this link.") : problemText(problem!)}{' '}
+      {(summaryFailed || failed || problem && problem !== 'expired' && problem !== 'busy') && <p role="alert" className="share-error">{summaryFailed ? t("{product} couldn't finish the summary.") : failed ? view ? t("Couldn't finish. Your note is still saved here.") : t("Couldn't load this link.") : problemText(problem!)}{' '}
         {!summaryFailed && <button disabled={busy} data-testid="share-retry" className="text-action" onClick={() => {
           if (!view) void load()
           else if (problem === 'clipboard') void run(() => window.yogurt.share.copyLink(id))

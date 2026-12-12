@@ -1,4 +1,5 @@
 import type { RecordingIndicator } from '../shared/types'
+import { productName } from '../shared/project'
 import { app, dialog, ipcMain, shell, type BrowserWindow } from 'electron'
 import { join } from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
@@ -23,7 +24,7 @@ export function hookBackup(d: { db: DatabaseSync; meetingsDir: string; window: (
       if (unsaved) return { ok: false, error: 'unsaved', meetingId: unsaved }
       let path = fakePath()
       if (!path) {
-        const opts = { title: t('Export backup'), defaultPath: join(app.getPath('documents'), `Yogurt backup ${today()}.zip`), filters: [{ name: 'Zip', extensions: ['zip'] }] }
+        const opts = { title: t('Export backup'), defaultPath: join(app.getPath('documents'), `${productName} backup ${today()}.zip`), filters: [{ name: 'Zip', extensions: ['zip'] }] }
         const win = d.window()
         const r = win ? await dialog.showSaveDialog(win, opts) : await dialog.showSaveDialog(opts)
         if (r.canceled || !r.filePath) return { ok: false, error: 'cancelled' }

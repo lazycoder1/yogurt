@@ -23,7 +23,7 @@ test('first run asks one thing at a time, then home; the next launch asks nothin
     await expect(page.getByTestId('onboarding-setup-status')).toHaveText('Transcription ready')
     await page.getByTestId('intro-next').click()
     await expect(step).toHaveAttribute('data-step', 'record')
-    await expect(page.getByRole('img', { name: 'Step 2 of 5', exact: true })).toBeVisible()
+    await expect(page.getByRole('img', { name: 'Step 2 of 6', exact: true })).toBeVisible()
     for (const kind of ['mic', 'systemAudio', 'calendar', 'notifications']) {
       await expect(step).toHaveAttribute('data-kind', kind)
       await expect(page.getByTestId('step-reason')).not.toBeEmpty()
@@ -36,6 +36,7 @@ test('first run asks one thing at a time, then home; the next launch asks nothin
     // noticed by itself, then Continue
     await expect(page.getByTestId('step-allow')).toHaveText('Continue', { timeout: 5000 })
     await page.getByTestId('step-allow').click()
+    await page.getByTestId('teardown-continue').click()
     await expect(page.getByTestId('home')).toBeVisible({ timeout: 15_000 })
     const st = await fake(app, 'permissions') as Record<string, string>
     expect(st).toEqual({ mic: 'granted', systemAudio: 'granted', calendar: 'granted', notifications: 'granted', accessibility: 'granted', screen: 'granted' })
@@ -56,6 +57,7 @@ test('"Not now" on every step still reaches home, with open at login left off', 
     const page = await app.firstWindow()
     await page.getByTestId('intro-next').click()
     for (let i = 0; i < 4; i++) await page.getByTestId('step-later').click()
+    await page.getByTestId('teardown-continue').click()
     await expect(page.getByTestId('home')).toBeVisible({ timeout: 15_000 })
     expect(settingsOf(dir)).toMatchObject({ welcomed: true })
     expect(settingsOf(dir).openAtLogin).toBeFalsy()
@@ -105,13 +107,13 @@ test('settings: granted permissions offer Manage, with open at login and theme c
     await page.getByTestId('login-toggle').click()
     await expect(page.getByTestId('login-toggle')).toHaveAttribute('aria-checked', 'true')
     await expect.poll(() => settingsOf(dir).openAtLogin).toBe(true)
-    const visibility = page.getByRole('combobox', { name: 'Show Yogurt in', exact: true })
+    const visibility = page.getByRole('combobox', { name: 'Show Teardown in', exact: true })
     await expect(visibility).toHaveValue('both')
     await expect(visibility.locator('option')).toHaveText(['Menu bar and Dock', 'Menu bar only', 'Dock only', 'Neither'])
     await visibility.selectOption('dock')
     await expect(visibility).toHaveValue('dock')
     await expect.poll(() => settingsOf(dir).showInMenuBar).toBe(false)
-    expect(await fake(app, 'tray')).toContain('Open Yogurt')
+    expect(await fake(app, 'tray')).toContain('Open Teardown')
     await visibility.selectOption('menu-bar')
     await expect(visibility).toHaveValue('menu-bar')
     await expect.poll(() => settingsOf(dir).showInDock).toBe(false)
@@ -169,16 +171,16 @@ test('menu bar: shows recording, and Yogurt keeps running with its window closed
     const page = await app.firstWindow()
     await expect(page.getByTestId('home')).toBeVisible()
     await fake(app, 'calendarEvents', [])
-    await expect.poll(() => fake(app, 'tray')).toEqual(['New recording', 'Ask Yogurt', 'Recent', 'Microphone', '', 'Open Yogurt', 'Settings…', '', 'Quit Yogurt'])
+    await expect.poll(() => fake(app, 'tray')).toEqual(['New recording', 'Ask Teardown', 'Recent', 'Microphone', '', 'Open Teardown', 'Settings…', '', 'Quit Teardown'])
     await fake(app, 'trayClick', 'new')
     await expect(page.getByTestId('note')).toBeVisible({ timeout: 15_000 })
-    await expect.poll(() => fake(app, 'tray')).toEqual([expect.stringMatching(/^Recording · /), 'Pause recording', 'Stop recording', '', 'Ask Yogurt', 'Recent', 'Microphone', '', 'Open Yogurt', 'Settings…', '', 'Quit Yogurt'])
+    await expect.poll(() => fake(app, 'tray')).toEqual([expect.stringMatching(/^Recording · /), 'Pause recording', 'Stop recording', '', 'Ask Teardown', 'Recent', 'Microphone', '', 'Open Teardown', 'Settings…', '', 'Quit Teardown'])
     await fake(app, 'trayClick', 'pause')
     await expect.poll(() => fake(app, 'tray')).toContain('Resume recording')
     await fake(app, 'trayClick', 'pause')
     await expect.poll(() => fake(app, 'tray')).toContain('Pause recording')
     await fake(app, 'trayClick', 'stop')
-    await expect.poll(() => fake(app, 'tray')).toEqual(['New recording', 'Ask Yogurt', 'Recent', 'Microphone', '', 'Open Yogurt', 'Settings…', '', 'Quit Yogurt'])
+    await expect.poll(() => fake(app, 'tray')).toEqual(['New recording', 'Ask Teardown', 'Recent', 'Microphone', '', 'Open Teardown', 'Settings…', '', 'Quit Teardown'])
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().forEach((w) => w.close()))
     await expect.poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter(w => w.isVisible()).length)).toBe(0)
     // the main window again (not the widget or the card)
@@ -235,6 +237,7 @@ test('the first run never asks about music, even with a player running', async (
       await expect(page.getByTestId('step-allow')).toBeFocused()
       await page.getByTestId(kind === 'accessibility' ? 'step-later' : 'step-allow').click()
     }
+    await page.getByTestId('teardown-continue').click()
     await expect(page.getByTestId('home')).toBeVisible({ timeout: 15_000 })
     expect((await fake(app, 'main') as { mediaCalls: string[][] }).mediaCalls).toEqual([])
   } finally { await app.close() }
@@ -251,20 +254,25 @@ test('quitting while recording plays the music again', async () => {
   expect(readFileSync(join(dir, 'fake-media.log'), 'utf8').trim().split('\n')).toEqual(['media-pause', 'media-resume com.apple.Music'])
 })
 
-test('screen freeze: never a first-run step; Settings asks with the Mac prompt once, then only System Settings', async () => {
+test('screen freeze: asked in the first run on its own screen; put off, Settings asks with the Mac prompt once, then only System Settings', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'yogurt-e2e-'))
-  // everything else on: a first run that would still ask for the screen shows a step here
+  // everything else on: the first run asks only for the screen
   const app = await launch(dir, { YOGURT_FAKE_PERMISSIONS: 'granted', YOGURT_FAKE_CALENDAR: 'granted', YOGURT_FAKE_SCREEN: 'unknown' })
   try {
     const page = await app.firstWindow()
     await page.getByTestId('intro-next').click()
+    await expect(page.getByTestId('onboarding-step')).toHaveAttribute('data-step', 'freeze')
+    await expect(page.getByTestId('onboarding-step')).toHaveAttribute('data-kind', 'screen')
+    await page.getByTestId('step-later').click()
+    await page.getByTestId('teardown-continue').click()
     await expect(page.getByTestId('home')).toBeVisible({ timeout: 15_000 })
-    await expect(page.getByTestId('onboarding-step')).toHaveCount(0)
+    expect(settingsOf(dir).screenAsked).toBeFalsy()
     await openFromCorner(page, 'settings-open', 'recording')
     const row = page.locator('[data-testid="permission-row"][data-kind="screen"]')
     await expect(row).toHaveAttribute('data-status', 'unknown')
     await expect(row).toContainText('Screen freeze')
-    await expect(row).toContainText('Optional. Freeze your screen during a recording to mark it up in your notes.')
+    await expect(row).toContainText('Freeze your screen during a recording to mark it up in your notes.')
+    await expect(row).not.toContainText('Optional')
     if (process.env.YOGURT_E2E_SHOTS) await row.screenshot({ path: join(process.env.YOGURT_E2E_SHOTS, 'screen-row-unknown.png') })
     await row.getByTestId('permission-ask').click()
     await expect(row).toHaveAttribute('data-status', 'granted')
@@ -287,6 +295,26 @@ test('screen freeze: never a first-run step; Settings asks with the Mac prompt o
   } finally { await no.close() }
 })
 
+test('screen freeze in the first run: a no at the Mac prompt goes on to System Settings with the guide, like the others', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'yogurt-e2e-'))
+  const app = await launch(dir, { YOGURT_FAKE_PERMISSIONS: 'granted', YOGURT_FAKE_SCREEN: 'unknown', YOGURT_FAKE_ANSWER: 'deny' })
+  try {
+    const page = await app.firstWindow()
+    await page.getByTestId('intro-next').click()
+    await expect(page.getByTestId('onboarding-step')).toHaveAttribute('data-step', 'freeze')
+    await page.getByTestId('step-allow').click()
+    await expect(page.getByTestId('settings-guide')).toBeVisible()
+    await expect(page.getByTestId('step-title')).toHaveText('Turn on Teardown in System Settings')
+    await expect(page.getByTestId('step-reason')).toHaveText('In Screen & System Audio Recording, under Screen & System Audio Recording, turn on Teardown.')
+    expect((await fake(app, 'main') as { systemSettings: string[] }).systemSettings).toEqual([expect.stringContaining('Privacy_ScreenCapture')])
+    // turned on there: noticed by itself, Continue goes on
+    await fake(app, 'permission', ['screen', 'granted'])
+    await expect(page.getByTestId('step-allow')).toHaveText('Continue', { timeout: 5000 })
+    await page.getByTestId('step-allow').click()
+    await expect(page.getByTestId('teardown-intro')).toBeVisible()
+  } finally { await app.close() }
+})
+
 test('managed Macs and notifications already asked read plainly in Settings', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'yogurt-e2e-'))
   const app = await launch(dir, { YOGURT_FAKE_PERMISSIONS: 'unknown', YOGURT_FAKE_MIC: 'restricted', YOGURT_FAKE_CALENDAR: 'granted' })
@@ -299,6 +327,7 @@ test('managed Macs and notifications already asked read plainly in Settings', as
     for (let i = 0; i < 2; i++) await page.getByTestId('step-allow').click()
     await expect(page.getByTestId('onboarding-step')).toHaveAttribute('data-step', 'accessibility')
     await page.getByTestId('step-later').click()
+    await page.getByTestId('teardown-continue').click()
     await expect(page.getByTestId('home')).toBeVisible({ timeout: 15_000 })
     await openFromCorner(page, 'settings-open', 'recording')
     const mic = page.locator('[data-testid="permission-row"][data-kind="mic"]')
@@ -317,10 +346,11 @@ test('names from calls: optional, asked with the Mac\'s own prompt once, then on
     const page = await app.firstWindow()
     await page.getByTestId('intro-next').click()
     await expect(page.getByTestId('onboarding-step')).toHaveAttribute('data-step', 'accessibility')
-    await expect(page.getByTestId('step-reason')).toHaveText('With Accessibility access, Yogurt reads speaker names from supported call windows and adds them to the transcript.')
+    await expect(page.getByTestId('step-reason')).toHaveText('With Accessibility access, Teardown reads speaker names from supported call windows and adds them to the transcript.')
     await page.getByTestId('step-allow').click()
     await expect(page.getByTestId('settings-guide')).toBeVisible()
     await page.getByTestId('step-later').click()
+    await page.getByTestId('teardown-continue').click()
     await expect(page.getByTestId('home')).toBeVisible({ timeout: 15_000 })
     expect(settingsOf(dir).axAsked).toBe(true)
     await openFromCorner(page, 'settings-open', 'recording')
@@ -342,6 +372,7 @@ test('notifications asked once are not asked again', async () => {
     await page.getByTestId('intro-next').click()
     await expect(page.getByTestId('onboarding-step')).toHaveAttribute('data-step', 'notifications')
     await page.getByTestId('step-allow').click()
+    await page.getByTestId('teardown-continue').click()
     await expect(page.getByTestId('home')).toBeVisible({ timeout: 15_000 })
     expect((await page.evaluate(() => window.yogurt.permissions.status())).notifications).toBe('granted')
   } finally { await app.close() }
@@ -361,6 +392,7 @@ test('Accessibility is rechecked on return from Settings before continuing', asy
     await expect(page.getByTestId('step-allow')).toHaveText('Continue')
     await expect(page.getByTestId('step-title')).toHaveText('All set')
     await page.getByTestId('step-allow').click()
+    await page.getByTestId('teardown-continue').click()
     await expect(page.getByTestId('home')).toBeVisible()
     await openFromCorner(page, 'settings-open', 'recording')
     const row = page.locator('[data-testid="permission-row"][data-kind="accessibility"]')

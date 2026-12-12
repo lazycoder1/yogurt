@@ -20,7 +20,8 @@ export type { Access, PermissionKind, PermissionStatus }
 /** one first-run question: a permission, or open at login last */
 export type OnboardingStep = { kind: PermissionKind; status: Access }
 /** the first run: the intro screens (once), then one step per permission still open */
-export type OnboardingPlan = { granola?: boolean; intro: boolean; steps: OnboardingStep[] }
+/** teardown: show how the freeze works (once; also to people who finished setup before it existed) */
+export type OnboardingPlan = { granola?: boolean; intro: boolean; steps: OnboardingStep[]; teardown?: boolean }
 /** a permission still off after the first run, for home's Finish setup */
 export type MissingPermission = { kind: PermissionKind; status: Access; essential: boolean }
 export type DeleteRecordingResult = 'deleted' | 'missing' | 'recording' | 'not-transcribed' | 'kept' | 'failed'
@@ -209,6 +210,8 @@ export type YogurtApi = {
   teardown: {
     /** the overlay: the frame waiting to be shown, if any */
     frame(): Promise<import('./teardown').FrozenFrame | null>
+    /** freeze the screen now, as the freeze shortcut does (the recording pill's screenshot button); false when no recording runs or a freeze is already up */
+    freeze(): Promise<boolean>
     onFrame(fn: () => void): () => void
     /** the overlay has drawn the frame and can be shown */
     ready(token: number): void
@@ -237,6 +240,8 @@ export type YogurtApi = {
     clear(): Promise<import('./dictation').Dictation[]>
     /** Mac: asks for Accessibility so Yogurt can press paste; true once it may */
     allowPaste(): Promise<boolean>
+    /** the Mac App Store build: asks for Input Monitoring (Fn, a right-side modifier, Escape) and opens its pane */
+    allowKeys(): Promise<import('./dictation').DictationSettings>
     pasteExplanation(show: boolean): Promise<import('./dictation').DictationSettings>
     onSettings(fn: () => void): () => void
     audio(samples: Float32Array, startedAt: number): void
@@ -400,6 +405,8 @@ export type YogurtApi = {
     plan(): Promise<OnboardingPlan>
     /** the intro was read or skipped: never shown again */
     introSeen(): Promise<void>
+    /** the Teardown screen was shown: never again */
+    teardownSeen(): Promise<void>
     done(): Promise<void>
     /** what home's Finish setup lists now (empty: nothing missing, or put away) */
     nudge(): Promise<MissingPermission[]>

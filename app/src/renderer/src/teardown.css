@@ -2,36 +2,36 @@
    40px tools with an 11px radius, the active tool filled. Always dark: it sits on whatever the screen showed. */
 html.teardown, html.teardown body, html.teardown #root { margin:0; background:#000; overflow:hidden; }
 .td-root { position:fixed; inset:0; overflow:hidden; user-select:none; -webkit-user-select:none; touch-action:none; cursor:crosshair;
-  box-shadow: inset 0 0 0 2px #7c5cff; }
+  box-shadow: inset 0 0 0 2px var(--pill-accent); }
 .td-root[data-tool="text"] { cursor:text; }
 .td-root[data-tool="eraser"] { cursor:cell; }
 .td-frame { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; -webkit-user-drag:none; }
 .td-layer { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
-.td-root::after { content:""; position:absolute; inset:0; pointer-events:none; box-shadow: inset 0 0 0 2px #7c5cff; }
+.td-root::after { content:""; position:absolute; inset:0; pointer-events:none; box-shadow: inset 0 0 0 2px var(--pill-accent); }
 .td-text { position:absolute; margin:0; padding:6px; border:0; outline:1.5px solid rgba(255,255,255,.55); border-radius:8px; resize:none; overflow:hidden; white-space:pre;
   background:rgba(17,24,32,.82); font:600 18px -apple-system, "Segoe UI", system-ui, sans-serif; caret-color:currentColor; }
 .td-text[data-dark] { background:rgba(255,255,255,.92); outline-color:rgba(0,0,0,.45); }
 /* the dock sits in an area 8px in from the edges: bottom centre until the person drags its grip; then at fractions of
    the room left over (left/top from --dock-x/--dock-y, pulled back by the same share of its own size), as Vakil Note does */
 .td-dock-area { position:absolute; inset:8px; pointer-events:none; }
-.td-dock { position:absolute; left:50%; bottom:16px; translate:-50% 0; pointer-events:auto; display:flex; align-items:center; gap:2px; padding:5px; border-radius:16px; cursor:default;
-  background:rgba(22,28,36,.94); border:1px solid rgba(255,255,255,.14); color:#c9d1da; -webkit-backdrop-filter:blur(12px); backdrop-filter:blur(12px);
-  box-shadow:0 12px 32px rgba(0,0,0,.45), 0 2px 6px rgba(0,0,0,.3); font:500 13px -apple-system, "Segoe UI", system-ui, sans-serif;
+.td-dock { position:absolute; left:50%; bottom:16px; translate:-50% 0; pointer-events:auto; display:flex; align-items:center; gap:2px; padding:5px; border-radius:12px; cursor:default;
+  background:var(--pill); border:1px solid var(--widget-line); color:var(--pill-ink); -webkit-backdrop-filter:blur(12px); backdrop-filter:blur(12px);
+  font:500 13px var(--font-ui);
   transition:opacity 150ms ease; }
 /* while a stroke is in progress the dock steps back and lets the pointer through, so what is under it can be circled */
 .td-dock[data-quiet] { opacity:.25; pointer-events:none; }
 .td-dock[data-placed] { left:var(--dock-x); top:var(--dock-y); bottom:auto; translate:calc(-1 * var(--dock-x)) calc(-1 * var(--dock-y)); }
-.td-grip { display:grid; place-items:center; width:28px; height:40px; padding:0; border:0; border-radius:9px; background:none; color:#8a94a0; cursor:grab; touch-action:none; }
+.td-grip { display:grid; place-items:center; width:28px; height:40px; padding:0; border:0; border-radius:9px; background:none; color:var(--pill-muted); cursor:grab; touch-action:none; }
 .td-grip:active { cursor:grabbing; }
 .td-grip:hover { color:#fff; }
-.td-grip:focus-visible, .td-tool:focus-visible, .td-btn:focus-visible { outline:2px solid #7c5cff; outline-offset:1px; }
+.td-grip:focus-visible, .td-tool:focus-visible, .td-btn:focus-visible { outline:2px solid var(--pill-accent); outline-offset:1px; }
 .td-tool:has(.td-ink) { grid-template-rows:20px 8px; align-content:center; gap:0; }
 .td-ink { width:22px; height:7px; fill:none; stroke:var(--ink); stroke-width:2; stroke-linecap:round; filter:drop-shadow(0 0 .6px rgba(0,0,0,.6)); }
 .td-tool[data-tool-btn="highlighter"] .td-ink { stroke-width:4; }
 .td-marker-nib { fill:var(--ink); stroke:currentColor; stroke-width:.7; stroke-linejoin:round; }
 .td-rect-fill { fill:var(--ink); fill-opacity:.35; }
 .td-popover { position:absolute; bottom:calc(100% + 8px); left:50%; translate:-50% 0; display:flex; flex-wrap:wrap; justify-content:center; max-width:min(calc(100vw - 32px), 540px); align-items:center; gap:2px; padding:5px; border-radius:14px;
-  background:rgba(22,28,36,.97); border:1px solid rgba(255,255,255,.14); box-shadow:0 12px 32px rgba(0,0,0,.45); white-space:nowrap; }
+  background:var(--pill); border:1px solid var(--widget-line); white-space:nowrap; }
 .td-option { display:inline-flex; align-items:center; gap:6px; height:36px; padding:0 10px; border:0; border-radius:10px; background:transparent; color:inherit; font:inherit; cursor:pointer; }
 .td-option:hover:not([aria-pressed="true"]) { background:rgba(255,255,255,.1); color:#fff; }
 .td-option[aria-pressed="true"] { background:rgba(255,255,255,.16); color:#fff; }
@@ -42,21 +42,22 @@ html.teardown, html.teardown body, html.teardown #root { margin:0; background:#0
 .td-tool { display:grid; place-items:center; width:40px; height:40px; padding:0; border:0; border-radius:11px; background:transparent; color:inherit; cursor:pointer;
   transition:transform 160ms cubic-bezier(.2,.8,.2,1), background-color 150ms ease, color 150ms ease; }
 .td-tool:hover:not(:disabled):not([aria-pressed="true"]) { background:rgba(255,255,255,.1); color:#fff; }
-.td-tool[aria-pressed="true"] { background:#f0c75e; color:#1b1f24; }
+.td-tool[aria-pressed="true"] { background:var(--primary); color:var(--primary-ink); }
 .td-tool:active:not(:disabled) { transform:scale(.97); }
 .td-tool:disabled { opacity:.35; cursor:default; }
 .td-sep { width:1px; height:24px; margin:0 4px; background:rgba(255,255,255,.16); }
 .td-swatch { width:22px; height:22px; margin:0 3px; padding:0; border-radius:50%; border:1.5px solid rgba(255,255,255,.35); background:var(--swatch); cursor:pointer;
   transition:transform 160ms cubic-bezier(.2,.8,.2,1); }
-.td-swatch[aria-pressed="true"] { box-shadow:0 0 0 2px rgba(22,28,36,1), 0 0 0 4px #fff; }
+.td-swatch[aria-pressed="true"] { box-shadow:0 0 0 2px var(--pill), 0 0 0 4px #fff; }
 .td-swatch:active { transform:scale(.92); }
 .td-btn { display:inline-flex; align-items:center; gap:8px; height:40px; padding:0 12px; border:0; border-radius:11px; background:transparent; color:inherit; font:inherit; cursor:pointer; white-space:nowrap; }
 .td-btn:hover:not(:disabled) { background:rgba(255,255,255,.1); color:#fff; }
 .td-btn kbd { font:500 11px ui-monospace, SFMono-Regular, Menlo, monospace; opacity:.6; }
-.td-primary { background:#7c5cff; color:#fff; font-weight:600; }
-.td-primary:hover:not(:disabled) { background:#8b6eff; }
+.td-primary { background:var(--primary); color:var(--primary-ink); font-weight:600; }
+.td-primary:hover:not(:disabled) { background:var(--primary-hover); color:var(--primary-ink); }
 .td-primary:disabled { opacity:.6; cursor:default; }
-.td-note { padding:0 12px; color:#ffd479; white-space:nowrap; }
+.td-primary kbd { opacity:1; }
+.td-note { padding:0 12px; color:var(--pill-accent); white-space:nowrap; }
 @media (prefers-reduced-motion: reduce) { .td-dock, .td-tool, .td-swatch { transition:none; } }
 
 /* captures in the transcript (components/TranscriptCapture.tsx) */

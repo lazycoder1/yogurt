@@ -160,7 +160,7 @@ it('retains fresh-install consent through the permission restart flow', async ()
 
 it('does not turn a restart before Allow into notification consent', async () => {
   const f = fixture()
-  await f.plan(); invoke('onboarding:intro-seen')
+  await f.plan(); invoke('onboarding:intro-seen'); invoke('onboarding:teardown-seen')
   f.reopen(); f.status.notifications = 'granted'; await f.plan(); await f.done()
   expect(f.mode()).toBe('on-call')
 })
@@ -191,7 +191,7 @@ it.each(['permission', 'calendar'])('finishes safely on-call if the %s check fai
 
 it.each([true, false])('consumes the fresh marker when a restarted onboarding has no screens left, consent=%s', async consent => {
   const f = fixture()
-  await f.plan(); invoke('onboarding:intro-seen')
+  await f.plan(); invoke('onboarding:intro-seen'); invoke('onboarding:teardown-seen')
   if (consent) await f.grant()
   for (const kind of Object.keys(f.status) as Array<keyof PermissionStatus>) f.status[kind] = 'granted'
   f.reopen()

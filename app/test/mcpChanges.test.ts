@@ -1,3 +1,4 @@
+import { productName } from '../src/shared/project'
 import { describe, expect, it } from 'vitest'
 import { MCP_TOOLS } from '../src/main/mcp/server'
 import { setup, call, json, EVENT } from './mcpRig'
@@ -114,7 +115,7 @@ describe('notes, with changes allowed', () => {
 describe('recording, with changes allowed', () => {
   it('starts, pauses, resumes and stops a recording through the same functions as the app', async () => {
     const { mcp, calls } = setup({ changes: true })
-    for (const t of ['pause_recording', 'resume_recording', 'stop_recording']) expect(await call(mcp, t)).toMatchObject({ isError: true, text: 'Yogurt is not recording.' })
+    for (const t of ['pause_recording', 'resume_recording', 'stop_recording']) expect(await call(mcp, t)).toMatchObject({ isError: true, text: `${productName} is not recording.` })
     const m = await json(mcp, 'start_recording', { title: 'Standup' })
     expect(m).toMatchObject({ title: 'Standup', recording: true })
     expect(await call(mcp, 'start_recording')).toMatchObject({ isError: true, text: expect.stringContaining('already recording') })

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createPermissions, PERMISSION_KINDS, screenAccess, screenForFreeze, SETTINGS_URL, type Access, type PermissionStatus } from '../src/main/permissions'
-import { firstRunPlan, missing, nudge, FINISH_SETUP_KINDS } from '../src/shared/onboarding'
+import { firstRunPlan, isEssential, missing, nudge, screensOf, FINISH_SETUP_KINDS } from '../src/shared/onboarding'
 import { capabilities, supportedKinds } from '../src/shared/platform'
 import { PermissionRow } from '../src/renderer/src/components/PermissionRow'
 import { permissionCopy } from '../src/renderer/src/permissionCopy'
@@ -112,16 +112,26 @@ describe('screenForFreeze: what the freeze shortcut does first', () => {
   })
 })
 
-describe('Screen Recording is asked just in time, not up front', () => {
+describe('Screen Recording is essential and asked up front, with the freeze as the fallback', () => {
   const all = (a: Access): PermissionStatus => ({ mic: a, systemAudio: a, calendar: a, notifications: a, accessibility: a, screen: a })
-  it('is never a first-run step', () => {
-    for (const a of ['unknown', 'denied'] as const) expect(firstRunPlan({ ask: true, welcomed: false, introSeen: false, status: all(a) }).steps.map((s) => s.kind)).not.toContain('screen')
-    expect(firstRunPlan({ ask: true, welcomed: false, introSeen: true, status: { ...all('granted'), screen: 'unknown' } }).steps).toEqual([])
+  it('is a first-run step on its own screen, right after the mic and the call audio', () => {
+    for (const a of ['unknown', 'denied'] as const) {
+      const steps = firstRunPlan({ ask: true, welcomed: false, introSeen: false, status: all(a) }).steps
+      expect(steps).toContainEqual({ kind: 'screen', status: a })
+      expect(screensOf(steps).map((x) => x.id).slice(0, 2)).toEqual(['record', 'freeze'])
+    }
+    expect(firstRunPlan({ ask: true, welcomed: false, introSeen: true, teardownSeen: true, status: { ...all('granted'), screen: 'unknown' } }).steps).toEqual([{ kind: 'screen', status: 'unknown' }])
   })
-  it('never brings back Finish setup', () => {
-    expect(FINISH_SETUP_KINDS).not.toContain('screen')
-    expect(missing({ ...all('granted'), screen: 'denied' })).toEqual([])
-    expect(nudge({ ...all('granted'), screen: 'unknown' }, [])).toEqual([])
+  it('is essential in Finish setup, listed with the mic and the call audio', () => {
+    expect(isEssential('screen')).toBe(true)
+    expect(FINISH_SETUP_KINDS).toContain('screen')
+    expect(missing({ ...all('granted'), screen: 'denied' })).toEqual([{ kind: 'screen', status: 'denied', essential: true }])
+    expect(nudge({ ...all('granted'), screen: 'unknown' }, ['screen'])).toEqual([])
+  })
+  it('still asks on the first freeze for anyone who put it off', async () => {
+    const m = mac({ screen: 'denied', afterAsk: 'granted' })
+    expect(await screenForFreeze(m.p)).toBe('granted')
+    expect(m.calls).toEqual(['ask'])
   })
   it('has a Settings row only on a Mac', () => {
     expect(supportedKinds(capabilities('darwin'))).toContain('screen')
@@ -132,11 +142,11 @@ describe('Screen Recording is asked just in time, not up front', () => {
 
 describe('the Settings row', () => {
   const row = (status: Access) => renderToStaticMarkup(createElement(PermissionRow, { kind: 'screen', status, onAsk() {} }))
-  it('says what it is for and that it is optional', () => {
+  it('says what it is for, and that only a freeze takes a picture', () => {
     const c = permissionCopy('screen')
-    expect(c.reason).toMatch(/^Optional\./)
+    expect(c.reason).not.toMatch(/optional/i)
     expect(c.reason).toContain('mark it up')
-    expect(c.reason).toContain('only when you press')
+    expect(c.reason).toContain('only when you freeze it')
     expect(row('unknown')).toContain('Screen freeze')
   })
   it('not asked yet: Turn on asks (the Mac prompt); turned off: Turn on opens System Settings; on: Manage', () => {

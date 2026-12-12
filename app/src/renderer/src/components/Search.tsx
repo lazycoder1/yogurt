@@ -167,7 +167,7 @@ export function Search({ onSearchAll, initial, recent, inSettings = false, folde
     { id: 'theme-dark', synonyms: ['theme', 'appearance', 'mode', 'dark'], label: t('Dark theme'), group: t('Appearance'), run: () => settingsAction(() => window.yogurt.settings.setTheme('dark')) },
     { id: 'theme-system', synonyms: ['theme', 'appearance', 'mode', 'system'], label: osWords({ mac: t('Match my Mac'), windows: t('Match Windows'), linux: t('Match my system') }), group: t('Appearance'), run: () => settingsAction(() => window.yogurt.settings.setTheme('system')) },
     ...(prefs ? [
-      { id: 'login', label: prefs.openAtLogin ? t('Turn off open at login') : t('Open Yogurt at login'), group: t('Settings'), run: () => settingsAction(() => window.yogurt.settings.setOpenAtLogin(!prefs.openAtLogin)) },
+      { id: 'login', label: prefs.openAtLogin ? t('Turn off open at login') : t('Open {product} at login'), group: t('Settings'), run: () => settingsAction(() => window.yogurt.settings.setOpenAtLogin(!prefs.openAtLogin)) },
       { id: 'auto-stop', label: prefs.stopWhenCallEnds ? t('Keep recording when the call ends') : t('Stop recording when the call ends'), group: t('Settings'), run: () => settingsAction(() => window.yogurt.settings.setStopWhenCallEnds(!prefs.stopWhenCallEnds)) },
     ] : []),
     ...inSettings ? [] : sectionCommands,
@@ -293,7 +293,7 @@ export function Search({ onSearchAll, initial, recent, inSettings = false, folde
       <li role="presentation" className="command-section">{t('Ask')}</li>
       <li id="search-ask" data-testid="search-ask" role="option" aria-selected={activeIndex === i} aria-disabled={running}
         onMouseMove={(e) => hover(e, i)} onClick={() => void ask(row.query)} className="workspace-menu-row search-row command-row search-ask">
-        <span className="shrink-0">{t('Ask Yogurt')}</span><span aria-hidden="true">·</span><span className="command-label">{row.query}</span>
+        <span className="shrink-0">{t('Ask {product}')}</span><span aria-hidden="true">·</span><span className="command-label">{row.query}</span>
         {returnKey}
       </li>
     </Fragment>
@@ -399,7 +399,7 @@ export function Search({ onSearchAll, initial, recent, inSettings = false, folde
           </ul>
           <ul role="presentation" className="search-all">{rows.slice(end).map((row, index) => renderRow(row, end + index))}</ul>
         </div>
-        {error && <p role="alert" className="px-5 pb-3 text-xs text-danger">{t("Yogurt couldn't make that change. Try again.")}</p>}
+        {error && <p role="alert" className="px-5 pb-3 text-xs text-danger">{t("{product} couldn't make that change. Try again.")}</p>}
         <div className="search-footer">
           {enterAsks
             ? <button className="search-ask-hint" data-testid="search-primary-hint" onClick={() => void ask(q.trim())}><kbd className="search-key">↵</kbd>{t('Ask')}</button>

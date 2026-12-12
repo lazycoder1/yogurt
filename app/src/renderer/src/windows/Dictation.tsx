@@ -66,9 +66,10 @@ export function DictationPill({ view }: { view: DictationView }) {
   const note = view.state === 'error' ? {
     'microphone-blocked': t('Allow microphone access to dictate.'),
     'microphone-device': t('Check your microphone and try again.'),
-    model: t('Finish speech model setup in Yogurt.'),
+    model: t('Finish speech model setup in {product}.'),
     clipboard: t('Couldn’t copy. Try again.'),
     read: t("Couldn't hear that. Try again."),
+    copied: t('Copied. Press ⌘V to paste.'),
   }[view.problem] : undefined
   return <div className="dictation-stage" ref={stage} style={view.state === 'error' ? { maxWidth: view.maxWidth } : undefined}>
     <div className="widget-pill dictation-capsule" data-testid="dictation-pill" data-state={view.state} role="status"
@@ -81,7 +82,7 @@ export function DictationPill({ view }: { view: DictationView }) {
             {view.state !== 'listening' && view.state !== 'starting' && <LoaderCircle size={14} data-testid={view.state === 'loading' ? 'dictation-loading' : undefined} className="animate-spin motion-reduce:animate-none" />}
           </span>}
       {view.state === 'error' && view.problem === 'microphone-blocked' && <button className="dictation-pill-action" onClick={() => { void window.yogurt.permissions.open('mic') }}>{t('Open Settings')}</button>}
-      {view.state === 'error' && view.problem === 'model' && <button className="dictation-pill-action" onClick={() => window.yogurt.nav.go('')}>{t('Open Yogurt')}</button>}
+      {view.state === 'error' && view.problem === 'model' && <button className="dictation-pill-action" onClick={() => window.yogurt.nav.go('')}>{t('Open {product}')}</button>}
     </div>
   </div>
 }

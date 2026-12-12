@@ -1,3 +1,4 @@
+import { listedName, productName } from '../src/shared/project'
 import { afterEach, expect, it, vi } from 'vitest'
 import { isValidElement, type ReactElement, type ReactNode } from 'react'
 import { Settings } from '../src/renderer/src/screens/Settings'
@@ -180,7 +181,7 @@ it.each(['darwin', 'win32'].flatMap(platform => (['mic', 'recording', 'open'] as
   const open = () => button().props.onClick({ currentTarget: { focus: vi.fn() }, detail: 0 })
   expect(button().props.disabled).toBe(false)
   expect(button().props.children[0]).toBe('No shortcut set.')
-  expect(nodes().some(e => e.props.children === { mic: 'Mute microphone', recording: 'Start or stop recording', open: 'Open Yogurt' }[kind])).toBe(true)
+  expect(nodes().some(e => e.props.children === { mic: 'Mute microphone', recording: 'Start or stop recording', open: 'Open Teardown' }[kind])).toBe(true)
   open()
   expect(nodes().filter(e => e.props.role === 'menuitemradio')).toEqual([])
   nodes().find(e => e.props.role === 'menuitem')!.props.onClick()
@@ -434,10 +435,10 @@ it.each(['darwin', 'win32', 'linux'])('offers hiding Yogurt from screen sharing 
   if (platform === 'linux') { expect(find()).toBeUndefined(); return }
   const toggle = host(() => SettingsToggle(find()!.props as any))
   expect(toggle().props['aria-checked']).toBe(false)
-  expect(elements(settings()).find(e => e.props.htmlFor === find()!.props.id)?.props.children).toBe('Hide Yogurt from screen shares during calls')
+  expect(elements(settings()).find(e => e.props.htmlFor === find()!.props.id)?.props.children).toBe('Hide Teardown from screen shares during calls')
   // it says what counts as a call, that screenshots outside calls show Yogurt, and that the icon steps aside, in this computer's words
   expect(elements(settings()).find(e => e.props.id === toggle().props['aria-describedby'])?.props.children)
-    .toBe(`Works while a call app is using your mic or Yogurt is recording. The ${platform === 'darwin' ? 'menu bar' : 'notification area'} icon hides then too. Screenshots and screen recordings outside calls still show Yogurt.`)
+    .toBe(`Works while a call app is using your mic or Teardown is recording. The ${platform === 'darwin' ? 'menu bar' : 'notification area'} icon hides then too. Screenshots and screen recordings outside calls still show Teardown.`)
   await toggle().props.onClick()
   expect(write).toHaveBeenCalledExactlyOnceWith(true)
   expect(toggle().props['aria-checked']).toBe(true)
@@ -454,7 +455,7 @@ it('offers muting other apps on a Mac only, on only with call audio, which only 
   // without call audio it stays off and says why; Yogurt's words come first, the Mac's prompt only from the button
   expect(find('dictation-mute')!.props).toMatchObject({ disabled: true, 'aria-checked': false })
   expect(find('dictation-mute-label')!.props.children).toBe('Mute other audio while dictating')
-  expect(find('dictation-mute-description')!.props.children).toBe('Yogurt needs call audio access to mute other apps. Nothing is recorded.')
+  expect(find('dictation-mute-description')!.props.children).toBe('Teardown needs call audio access to mute other apps. Nothing is recorded.')
   const allow = elements(settings()).find(e => e.type === TurnOn)!
   expect(allow.props).toMatchObject({ kind: 'systemAudio', status: 'denied', label: 'Turn on call audio' })
   allow.props.onOn()
@@ -485,5 +486,5 @@ it('offers Neither on a Mac and says how to get back to Yogurt and quit only whe
   expect(write).toHaveBeenCalledExactlyOnceWith('none')
   expect(select().props.value).toBe('none')
   expect(select().props['aria-describedby']).toBe(description()!.props.id)
-  expect(description()!.props.children).toBe('To bring Yogurt back, open it from Spotlight or Applications, or use the Open Yogurt shortcut in Recording & notes. To quit, press ⌘Q in its window.')
+  expect(description()!.props.children).toBe(`To bring ${listedName} back, open it from Spotlight or Applications, or use the Open ${productName} shortcut in Recording & notes. To quit, press ⌘Q in its window.`)
 })

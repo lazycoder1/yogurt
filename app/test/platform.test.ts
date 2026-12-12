@@ -4,11 +4,17 @@ import { PERMISSION_KINDS } from '../src/main/permissions'
 
 describe('what each computer can do', () => {
   it('a Mac has every feature, exactly as before', () => {
-    expect(capabilities('darwin')).toEqual({ calendar: true, calendarLink: false, callNames: true, permissionPrompts: true, mediaPause: true })
+    expect(capabilities('darwin')).toEqual({ calendar: true, calendarLink: false, callNames: true, permissionPrompts: true, mediaPause: true, store: false, dictation: true, aiApps: true, autoExport: true })
   })
   it('Windows and Linux have a calendar through a calendar link (no system calendar to ask), and names from calls', () => {
-    expect(capabilities('win32')).toEqual({ calendar: true, calendarLink: true, callNames: true, permissionPrompts: false, mediaPause: false })
-    expect(capabilities('linux')).toEqual({ calendar: true, calendarLink: true, callNames: true, permissionPrompts: false, mediaPause: false })
+    expect(capabilities('win32')).toEqual({ calendar: true, calendarLink: true, callNames: true, permissionPrompts: false, mediaPause: false, store: false, dictation: true, aiApps: true, autoExport: true })
+    expect(capabilities('linux')).toEqual({ calendar: true, calendarLink: true, callNames: true, permissionPrompts: false, mediaPause: false, store: false, dictation: true, aiApps: true, autoExport: true })
+  })
+  it('the Mac App Store build leaves out what its sandbox does not allow yet, and keeps the rest', () => {
+    expect(capabilities('darwin', true)).toEqual({ calendar: true, calendarLink: false, callNames: false, permissionPrompts: true, mediaPause: true,
+      store: true, dictation: true, aiApps: true, autoExport: true })
+    // no names from calls means no Accessibility row either
+    expect(supportedKinds(capabilities('darwin', true))).not.toContain('accessibility')
   })
   it('only fake mode can pretend to be another computer, so the Mac CI can try the Windows and Linux screens', () => {
     expect(platformOf('darwin', { YOGURT_FAKE: '1', YOGURT_FAKE_PLATFORM: 'win32' })).toBe('win32')

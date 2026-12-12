@@ -23,25 +23,26 @@ it('keeps a flat face on bordered controls, including selected, paused and proce
   }
 })
 
-it('uses one saturated fill and white ink for controls while standalone accents follow the theme', () => {
+it('fills primary controls with the Sundial orange and dark ink, while standalone accents follow the theme', () => {
   const values = (token: string, source = styles) => [...source.matchAll(new RegExp('(?:^|[;{\\s])' + token + ':\\s*([^;]+);', 'g'))].map(match => match[1])
-  expect(values('--primary')).toEqual(['#6F00FF'])
-  expect(values('--primary-ink')).toEqual(['#FFFFFF'])
-  expect(values('--accent')).toEqual(['#6F00FF', '#B780FF', 'var(--ink)'])
+  // light, then dark: a warm orange fill; white on it would fail contrast, so the ink is near-black in both
+  expect(values('--primary')).toEqual(['#F0913A', '#F09B52'])
+  expect(values('--primary-ink')).toEqual(['#251C13'])
+  expect(values('--accent')).toEqual(['#94480F', '#FBB579'])
+  // the search palette keeps its quiet selection, and its accents follow the brand like the rest of the app
   const palette = styles.split('\n.menu-entry.search-panel {')[1]?.split('}')[0]
   expect(palette).toBeDefined()
-  expect(values('--accent', palette)).toEqual(['var(--ink)'])
-  expect(values('--accent-soft', palette)).toEqual(['var(--control)'])
-  expect(values('--focus', palette)).toEqual(['var(--ink)'])
   expect(values('--selected', palette)).toEqual(['var(--control-hover)'])
-  // The recording pill is dark in both themes, so its accent never follows the light theme's deep purple.
-  expect(values('--pill-accent')).toEqual(['#B780FF'])
+  expect(values('--accent', palette)).toEqual([])
+  // The recording pill is dark in both themes, so its accent is the same light orange in each.
+  expect(values('--pill-accent')).toEqual(['#F6B074', '#F6B074'])
 })
 
-it('retains the primary gradient and split divider, with pressed depth only on standalone buttons', () => {
-  expect(styles).toMatch(/\.workspace-button\.primary \{[^}]*background-image:linear-gradient\(180deg,#FFFFFF14,transparent 55%,#0000000A\);border-color:#00000014;/)
-  expect(styles).toMatch(/\.workspace-button\.primary:active:not\(:disabled\):not\(:where\(\.recording-split \*\)\) \{[^}]*box-shadow:inset 0 1px 2px #00000033;/)
-  expect(styles).toMatch(/\.primary\.recording-chevron \{[^}]*border-inline-start:1px solid #FFFFFF26;/)
+it('keeps primary buttons flat with a darker edge, the split divider in that edge, and pressed depth only on standalone buttons', () => {
+  expect(styles).toMatch(/\.workspace-button\.primary \{[^}]*background:var\(--primary\);border-color:var\(--primary-border\);color:var\(--primary-ink\);/)
+  expect(styles).toMatch(/\.workspace-button\.primary:active:not\(:disabled\):not\(:where\(\.recording-split \*\)\) \{[^}]*transform:scale\(\.97\)/)
+  expect(styles).toMatch(/\.workspace-button\.primary\.recording-chevron \{[^}]*border-inline-start:1px solid var\(--primary-border\);/)
+  expect(styles).not.toMatch(/\.workspace-button\.primary \{[^}]*gradient\(/)
 })
 
 it('sizes the note header and its loading placeholders from the standard button height', () => {

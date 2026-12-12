@@ -1,3 +1,4 @@
+import { productName } from '../shared/project'
 import { setTimeout as pause } from 'node:timers/promises'
 import { t } from '../shared/i18n'
 import { Refusal, type Args } from './mcp/args'
@@ -5,7 +6,7 @@ import { accessDenied, GranolaDenied, granolaResource, signInAgain } from './gra
 import { granolaDocumentId, type GranolaItem } from './granola'
 import { TEXT_MAX } from './mcp/importMeeting'
 
-const unreadable = () => new Refusal(t("Yogurt couldn't read Granola's response. Try again."))
+const unreadable = () => new Refusal(t("{product} couldn't read Granola's response. Try again."))
 export class GranolaLimit extends Refusal {
   constructor(readonly retryAt = Date.now() + 3_600_000) { super(t("Granola paused the import. Try again in an hour or choose CSV.")) }
 }
@@ -177,7 +178,7 @@ export async function granolaMcpItems(o: { signal?: AbortSignal; token(refresh: 
   }
   const initialize = async () => {
     session = version = ''
-    const init = await send('initialize', { protocolVersion:'2025-11-25', capabilities:{}, clientInfo:{ name:'Yogurt', version:'1' } })
+    const init = await send('initialize', { protocolVersion:'2025-11-25', capabilities:{}, clientInfo:{ name:productName, version:'1' } })
     version = String(init.protocolVersion)
     if (!['2025-11-25','2025-06-18','2025-03-26'].includes(version)) throw unreadable()
     await send('notifications/initialized', undefined, true)

@@ -41,11 +41,40 @@ export function widgetLayout(pill: WidgetRect, area: WidgetRect): WidgetLayout {
   return { bounds, pill: { ...pill, x: pill.x - bounds.x, y: pill.y - bounds.y }, open: { x: x - bounds.x, y: y - bounds.y, width, height }, up }
 }
 
-/** Resize the pill inside the existing window, keeping the edge it shares with the card. */
-export function widgetSizedPill({ pill, open, bounds }: WidgetLayout, measured: number): WidgetRect {
+/** The resting recorder is a narrow column: logo, level, then the screenshot button, top to bottom. */
+export const PILL_WIDTH = 42
+/** The one-row recorder: the open mic-only row, and the onboarding illustration. */
+export const PILL_ROW_HEIGHT = 42
+/** The screenshot button at the foot of the column. */
+export const PILL_SHOT_SIZE = 28
+const COLUMN_PAD = 9, COLUMN_GAP = 8
+
+/** The column's height for its stacked items (logo, meter, a mute badge…), the screenshot button included. */
+export function widgetColumnHeight(items: number[]): number {
+  const all = [...items.filter(h => h > 0), PILL_SHOT_SIZE]
+  return Math.ceil(2 * COLUMN_PAD + all.reduce((sum, h) => sum + h, 0) + COLUMN_GAP * (all.length - 1))
+}
+
+/** The column's first size, before the renderer measures it: a 24pt mark and a 16pt meter. */
+export const PILL_FIRST_HEIGHT = widgetColumnHeight([24, 16])
+
+/** Resize the pill inside the existing window, keeping the edges it shares with the card. */
+export function widgetSizedPill({ pill, open, bounds, up }: WidgetLayout, measured: number, measuredHeight = pill.height): WidgetRect {
   const width = Math.min(Math.round(measured), bounds.width)
+  const height = Math.min(Math.round(measuredHeight), bounds.height)
   const x = pill.x === open.x ? pill.x : pill.x + pill.width - width
-  return { ...pill, x: clamp(x, 0, bounds.width - width), width }
+  // a card that opens upward shares the pill's bottom edge, else its top
+  const y = up ? pill.y + pill.height - height : pill.y
+  return { x: clamp(x, 0, bounds.width - width), y: clamp(y, 0, bounds.height - height), width, height }
+}
+
+/**
+ * Whether the pointer is over the recorder for hover. The resting column's own buttons (the screenshot button)
+ * don't count: the card would open over them and move them away from the pointer.
+ */
+export function widgetHovered(surface: WidgetSurface, x: number, y: number, buttons: WidgetRect[] = []): boolean {
+  if (!widgetContains(surface, x, y)) return false
+  return !buttons.some(b => x >= b.x && y >= b.y && x <= b.x + b.width && y <= b.y + b.height)
 }
 
 /**

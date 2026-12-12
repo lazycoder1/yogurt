@@ -76,7 +76,7 @@ for (const action of ['skip','csv'] as const) test('optional first-run Granola s
     const page = await app.firstWindow()
     await page.getByTestId('intro-next').click()
     const step = page.getByTestId('granola-onboarding')
-    await expect(step.getByRole('img', { name: 'Step 2 of 2', exact: true })).toBeVisible()
+    await expect(step.getByRole('img', { name: 'Step 2 of 3', exact: true })).toBeVisible()
     await expect(step.locator('.ob-stage .ob-card')).toHaveCount(1)
     await expect(step.getByRole('button', {name:'Connect Granola'})).toBeEnabled()
     await expect(step.getByRole('radio', {name:'Connect', exact:true})).toBeChecked()
@@ -93,6 +93,7 @@ for (const action of ['skip','csv'] as const) test('optional first-run Granola s
       await expect(step.locator('.ob-stage').getByText('Synthetic note')).toBeVisible()
       await step.getByRole('button', {name:'Continue'}).click()
     }
+    await page.getByTestId('teardown-continue').click()
     await expect(page.getByTestId('home')).toBeVisible({timeout:15_000})
     await expect(page.getByRole('article', {name:'Use Granola?', exact:true, includeHidden:true})).toHaveCount(0)
     await page.evaluate(() => window.yogurt.nav.go('/settings/import'))

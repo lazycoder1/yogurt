@@ -93,7 +93,7 @@ export function SpokenPicker({ state: [spoken, pick], settings = false, disabled
   const name = spoken === 'en' ? (settings ? t('English only') : t('English')) : picked
   const row = 'workspace-menu-row'
   const tick = (on: boolean) => <Check size={15} aria-hidden="true" className={`ms-auto shrink-0 ${on ? '' : 'invisible'}`} />
-  const about = t('Yogurt listens for the language being spoken. Pick it for meetings that are not in English.')
+  const about = t('{product} listens for the language being spoken. Pick it for meetings that are not in English.')
   const toggle = (e: React.MouseEvent) => { setListing(false); setOpen((o) => o ? false : e.detail > 0 ? 'pointer' : 'keyboard') }
   const anchor = 'end'
   return (

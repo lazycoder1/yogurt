@@ -1,0 +1,75 @@
+# PROPOSAL, not applied (Phase 1). The Mac App Store / TestFlight build of Teardown.
+#
+# Two ways to use it:
+#   a) as is, from scripts/release-mas.sh:  npx electron-builder --mac mas --config build/mas/electron-builder.mas.yml
+#      (`extends` loads app/electron-builder.yml first, then everything here wins; paths are relative to app/)
+#   b) Phase 2: fold the `mas:` / `masDev:` sections into app/electron-builder.yml through the brand layer
+#      (src/shared/project.ts), once the rename session has landed its edits to that file.
+#
+# How electron-builder 26.17 reads this (checked in node_modules/app-builder-lib/out/mac*):
+#   - the mas target's options are mac's options deep-merged with mas's (so mac.sign, mac.entitlements,
+#     mac.extendInfo, mac.files... carry over unless overridden here: every one that matters is overridden below);
+#   - identity: "Apple Distribution" (or "3rd Party Mac Developer Application"); the .pkg is signed with
+#     "3rd Party Mac Developer Installer" (Apple calls the certificate "Mac Installer Distribution");
+#   - hardened runtime is OFF for mas unless hardenedRuntime: true; the sandbox replaces it;
+#   - mas-dev signs with "Apple Development" and a Mac development profile and makes no .pkg.
+extends: electron-builder.yml
+
+appId: com.lazybuilds.teardown
+productName: Teardown
+copyright: Copyright © 2026 Frigade, Gautam Sabhahit
+# never publish a store build anywhere; App Store Connect is reached by scripts/release-mas.sh only
+publish: null
+extraMetadata:
+  name: teardown
+directories:
+  # a folder of its own so a store build never mixes with the Developer ID dmg in dist/. Its files lists are explicit
+  # (out/** and package.json), and release-mas.sh runs scripts/asar-check.mjs to prove nothing else got packed.
+  output: dist-mas
+  buildResources: build
+
+mas:
+  type: distribution
+  category: public.app-category.productivity
+  minimumSystemVersion: "14.4"
+  hardenedRuntime: false
+  # the profile the owner downloads (build/mas/README.md, step 3); never committed if the team prefers, see README
+  provisioningProfile: build/mas/Teardown_Mac_App_Store.provisionprofile
+  entitlements: build/entitlements.mas.plist
+  entitlementsInherit: build/entitlements.mas.inherit.plist
+  entitlementsLoginHelper: build/entitlements.mas.loginhelper.plist
+  # every nested program sandboxed (inherit), yogurt-mcp with its own sandbox: see the file's header
+  sign: scripts/sign-mas.cjs
+  artifactName: Teardown-mas-${arch}.${ext}
+  # App Store builds are universal or arm64; this one is Apple Silicon only, like the dmg
+  target:
+    - target: mas
+      arch: [arm64]
+  extendInfo:
+    LSUIElement: false
+    # Electron's MAS builds look this up to name the app group (TEAM_ID.bundle id)
+    ElectronTeamID: 4QW5T392AR
+    # HTTPS only, through the system: exempt, so TestFlight doesn't ask the export question on every upload
+    ITSAppUsesNonExemptEncryption: false
+    CFBundleDisplayName: Teardown
+    NSMicrophoneUsageDescription: Teardown records your voice in meetings so it can write the transcript and your notes. Recordings stay on your Mac.
+    NSAudioCaptureUsageDescription: Teardown records the sound of your calls so it can write down what others say. Recordings stay on your Mac.
+    NSCalendarsFullAccessUsageDescription: Teardown reads your calendar to name each note after its meeting and to know who is in it. Your calendar stays on your Mac.
+    NSCalendarsUsageDescription: Teardown reads your calendar to name each note after its meeting and to know who is in it. Your calendar stays on your Mac.
+    NSAppleEventsUsageDescription: Teardown checks your browser's current tab to tell when you're in a call, and pauses Music or Spotify while it records.
+    NSLocalNetworkUsageDescription: Teardown lets your iPhone find this Mac on your Wi-Fi so your notes can sync. Nothing goes through the internet.
+    NSBonjourServices:
+      - _yogurt._tcp
+    # Screen Recording has no Info.plist key on macOS: the system's prompt names the app. Kept here for the record.
+    # Electron's defaults otherwise read "This app needs access to..."; Teardown never asks for these
+    NSCameraUsageDescription: Teardown doesn't use the camera.
+    NSBluetoothAlwaysUsageDescription: Teardown doesn't use Bluetooth.
+    NSBluetoothPeripheralUsageDescription: Teardown doesn't use Bluetooth.
+    # only if Accessibility-based dictation turns out to work in the sandbox (README: "Dictation"); no prompt reads it
+    # NSAccessibilityUsageDescription is not a real key: Accessibility's prompt has no custom text.
+
+masDev:
+  type: development
+  # a "Mac App Development" profile that lists this Mac (README, step 4)
+  provisioningProfile: build/mas/Teardown_Mac_Development.provisionprofile
+  artifactName: Teardown-mas-dev-${arch}.${ext}

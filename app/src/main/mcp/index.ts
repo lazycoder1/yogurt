@@ -1,11 +1,13 @@
+import { appGroup, productName } from '../../shared/project'
 import { app, ipcMain, nativeImage } from 'electron'
 import { randomBytes } from 'node:crypto'
-import { existsSync } from 'node:fs'
+import { existsSync, mkdirSync } from 'node:fs'
+import { userInfo } from 'node:os'
 import { join } from 'node:path'
-import { helperFile } from '../../shared/platform'
+import { helperFile, storeBuild } from '../../shared/platform'
 import type { Store } from '../store'
 import { createMcp, type McpApp } from './server'
-import { helperCopyPath, installHelper, LAUNCH_FILE, launchCommand, mcpAddress, publishPipe, writeWhole } from './paths'
+import { groupFolder, helperCopyPath, installHelper, LAUNCH_FILE, launchCommand, mcpAddress, publishPipe, writeWhole } from './paths'
 import { serveMcp } from './socket'
 
 /** yogurt-mcp, the program an AI app starts: it passes messages between that app and Yogurt */
@@ -16,6 +18,17 @@ export function mcpHelperPath(): string {
     join(__dirname, '../../resources/bin', file),
   ].filter((x): x is string => !!x)
   return candidates.find((c) => existsSync(c)) ?? candidates.at(-1)!
+}
+
+/**
+ * Where the helper finds the socket and the quit mark: the profile folder, or in the Mac App Store build the app
+ * group's folder, as the sandboxed helper can't see into the app's container (yogurt-mcp/main.swift looks there too).
+ */
+export function helperFolder(profile: string, store = storeBuild()): string {
+  if (!store) return profile
+  const dir = groupFolder(userInfo().homedir, appGroup)
+  try { mkdirSync(dir, { recursive: true }) } catch (e) { console.error('mcp: could not make the app group folder', e) }
+  return dir
 }
 
 /** a PNG at most maxEdge pixels on its longer side, as PNG or JPEG, for get_capture_image; null when it can't be read */
@@ -55,7 +68,7 @@ export async function hookMcp(d: {
     // Teardown keeps a meeting's captures in <profile>/meetings/<id>/captures (main/teardown.ts)
     capturesDir: (id) => join(d.profile, 'meetings', id, 'captures'), shrinkImage })
   let server: Awaited<ReturnType<typeof serveMcp>> | undefined
-  const address = mcpAddress(process.platform, d.profile, randomBytes(16).toString('hex'))
+  const address = mcpAddress(process.platform, helperFolder(d.profile), randomBytes(16).toString('hex'))
   try {
     server = await serveMcp(address, mcp, d.send)
     // a second Yogurt handing off to the running one never gets this far (index.ts), and never writes it if it did
@@ -63,7 +76,7 @@ export async function hookMcp(d: {
   } catch (e) { console.error('mcp: could not open its socket', e) }
   // what the helper starts when Yogurt is closed (Windows, Linux): recorded each launch, as an AppImage can move
   const launch = launchCommand(process.platform, app.isPackaged, process.execPath, process.env)
-  if (launch) { try { writeWhole(join(d.profile, LAUNCH_FILE), launch) } catch (e) { console.error('mcp: could not record how to open Yogurt', e) } }
+  if (launch) { try { writeWhole(join(d.profile, LAUNCH_FILE), launch) } catch (e) { console.error(`mcp: could not record how to open ${productName}`, e) } }
   const copy = copyHelper(d.profile)
   const status = () => ({ enabled: d.enabled(), changes: d.changesEnabled(), clients: server?.clients() ?? [], command: copy ?? mcpHelperPath() })
   ipcMain.handle('mcp:status', status)

@@ -55,7 +55,7 @@ export function ShortcutSetting({ kind, s, onChange, onRefresh }: {
     window.addEventListener('blur', cancel)
     return () => { api.pick(false); window.yogurt.micShortcut.pick(false); window.yogurt.recordingShortcut.pick(false); window.yogurt.openShortcut.pick(false); off(); window.removeEventListener('blur', cancel) }
   }, [recording, cancel, choose, dictation])
-  const showFn = dictation && mac() && (shortcutFocused || recording || s?.shortcut === 'Fn')
+  const showFn = dictation && mac() && (shortcutFocused || recording || s?.shortcut === 'Fn' || (!!window.yogurt.capabilities?.store && s?.fnStatus === 'permission'))
   useEffect(() => {
     if (!showFn) return
     let current = true
@@ -104,15 +104,18 @@ export function ShortcutSetting({ kind, s, onChange, onRefresh }: {
       <div className="settings-row" onFocus={() => setShortcutFocused(true)}
         onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setShortcutFocused(false) }}>
         <div className="settings-row-copy">
-          <p className="settings-label" data-settings-keywords={t('Keyboard shortcuts')}>{dictation ? t('Shortcut') : kind === 'recording' ? t('Start or stop recording') : kind === 'open' ? t('Open Yogurt') : t('Mute microphone')}</p>
+          <p className="settings-label" data-settings-keywords={t('Keyboard shortcuts')}>{dictation ? t('Shortcut') : kind === 'recording' ? t('Start or stop recording') : kind === 'open' ? t('Open {product}') : t('Mute microphone')}</p>
           <p className="settings-description" data-testid={`${prefix}-shortcut-hint`}>
-            {s.taken && !recording ? t('This shortcut is already in use. Pick a different one.') : dictation ? t('Hold to talk, or tap to start and stop.') : kind === 'recording' ? t('A keyboard shortcut that works in any app.') : kind === 'open' ? t('Opens Yogurt’s window from any app.') : t('Works while recording, from any app. Choose keys your call app doesn’t use for mute; Yogurt receives them instead.')}
+            {s.taken && !recording ? t('This shortcut is already in use. Pick a different one.') : dictation ? t('Hold to talk, or tap to start and stop.') : kind === 'recording' ? t('A keyboard shortcut that works in any app.') : kind === 'open' ? t('Opens {product}’s window from any app.') : t('Works while recording, from any app. Choose keys your call app doesn’t use for mute; {product} receives them instead.')}
           </p>
           <div id={`${prefix}-key-feedback`} aria-live="polite">
             {invalid && <p className="settings-description">{t('That key can’t be used. Try another shortcut.')}</p>}
             {/* Keep the hint's space on blur so the next control stays under the pointer through mouseup. */}
             {dictation && mac() && <div className={showFn ? undefined : 'invisible'} inert={!showFn}>
-              {(s.fnStatus === 'permission' || !s.canPaste) && <button className="text-action" onMouseDown={e => e.preventDefault()} onClick={() => { cancel(); void window.yogurt.permissions.open('accessibility').then(onRefresh) }}>{t('Allow Accessibility to use Fn.')}</button>}
+              {/* the store build watches keys without taking them: Input Monitoring, not Accessibility */}
+              {window.yogurt.capabilities?.store
+                ? s.fnStatus === 'permission' && <button className="text-action" data-testid="dictation-allow-keys" onMouseDown={e => e.preventDefault()} onClick={() => { cancel(); void window.yogurt.dictation.allowKeys().then(onRefresh) }}>{t('Allow Input Monitoring to use this key.')}</button>
+                : (s.fnStatus === 'permission' || !s.canPaste) && <button className="text-action" onMouseDown={e => e.preventDefault()} onClick={() => { cancel(); void window.yogurt.permissions.open('accessibility').then(onRefresh) }}>{t('Allow Accessibility to use Fn.')}</button>}
               {s.fnStatus === 'unavailable' && <p className="settings-description">{t('Fn is unavailable.')}</p>}
               {s.shortcut === 'Fn' && fnAction !== undefined && fnAction !== false && <p className="settings-description">{fnAction && t('macOS also uses Fn.')} {t('In System Settings → Keyboard, set “Press 🌐 key to” to “Do Nothing”.')}</p>}
             </div>}

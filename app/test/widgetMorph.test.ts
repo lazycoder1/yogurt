@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { notchLayout, WidgetIntent, WidgetRow, widgetContains, widgetDragLayout, widgetExpanded, widgetLayout, widgetRestLayout, widgetSettings, widgetSizedPill } from '../src/shared/widgetMorph'
+import { notchLayout, PILL_FIRST_HEIGHT, PILL_WIDTH, WidgetIntent, WidgetRow, widgetColumnHeight, widgetContains, widgetDragLayout, widgetExpanded, widgetHovered, widgetLayout, widgetRestLayout, widgetSettings, widgetSizedPill } from '../src/shared/widgetMorph'
 import { WidgetModel } from '../src/main/widgetModel'
 
 it('keeps a wider scaled notch inside the native click target limit', () => {
@@ -220,4 +220,40 @@ it('offers Settings only for missing microphone or call audio', () => {
   model.hiccup(0)
   expect(widgetSettings(model.view(1)!.note)).toBeNull()
   expect(widgetSettings(model.view(4001)!.note)).toBe('mic')
+})
+
+describe('the resting column', () => {
+  it('stacks the mark, meter and screenshot button, and grows for a badge', () => {
+    // 9 + 24 + 8 + 16 + 8 + 28 + 9
+    expect(PILL_FIRST_HEIGHT).toBe(102)
+    expect(widgetColumnHeight([24, 16])).toBe(102)
+    expect(widgetColumnHeight([24, 16, 33])).toBe(143)
+    // a collapsed item (0pt) takes no gap
+    expect(widgetColumnHeight([24, 16, 0])).toBe(102)
+    expect(PILL_FIRST_HEIGHT).toBeGreaterThan(PILL_WIDTH)
+  })
+  it('keeps the top edge it shares with a card that opens down, and the bottom one with a card that opens up', () => {
+    const area = { x: 0, y: 0, width: 1200, height: 800 }
+    const down = widgetLayout({ x: 1146, y: 300, width: 42, height: 102 }, area)
+    expect(down.up).toBe(false)
+    const taller = widgetSizedPill(down, 42, 143)
+    expect(taller).toEqual({ ...down.pill, height: 143 })
+    const up = widgetLayout({ x: 1146, y: 690, width: 42, height: 102 }, area)
+    expect(up.up).toBe(true)
+    const grown = widgetSizedPill(up, 42, 143)
+    expect(grown.y + grown.height).toBe(up.pill.y + up.pill.height)
+    // the open card stays where it was
+    expect(widgetExpanded({ ...up, pill: grown }, false)).toEqual(widgetExpanded(up, false))
+    // the right edge too, when the column turns into a wider row
+    const row = widgetSizedPill(down, 189, 42)
+    expect(row.x + row.width).toBe(down.pill.x + down.pill.width)
+    expect(row.y).toBe(down.pill.y)
+  })
+  it('opens on hover anywhere on the pill but its screenshot button', () => {
+    const surface = { x: 0, y: 0, width: 42, height: 102, radius: 10 }, button = { x: 7, y: 65, width: 28, height: 28 }
+    expect(widgetHovered(surface, 21, 20, [button])).toBe(true)
+    expect(widgetHovered(surface, 21, 80, [button])).toBe(false)
+    expect(widgetHovered(surface, 21, 80)).toBe(true)
+    expect(widgetHovered(surface, 60, 20, [button])).toBe(false)
+  })
 })

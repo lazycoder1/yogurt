@@ -42,6 +42,8 @@ export function createDictation(d: {
   /** starts the speech model if it isn't loaded: settles once it is (undefined: loaded already) */
   warm?(): Promise<void> | undefined
   save(text: string, ms: number): void
+  /** words copied instead of pasted (pasting isn't allowed yet) get a note saying to press ⌘V: the store build */
+  tellCopied?(): boolean
 }) {
   type Run = {
     chunks: Float32Array[]; length: number; firstSampleAt?: number
@@ -127,6 +129,7 @@ export function createDictation(d: {
     // to the one listening now.
     if (run === r) {
       if (typed === 'failed') { end(r); note('clipboard') }
+      else if (typed === 'copied' && d.tellCopied?.()) { end(r); note('copied') }
       else {
         d.hide()
         end(r)

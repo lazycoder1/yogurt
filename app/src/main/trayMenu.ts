@@ -1,3 +1,4 @@
+import { productName } from '../shared/project'
 import { language, t } from '../shared/i18n'
 import { dayLabel, daysAgo } from '../shared/dates'
 import { formatElapsed } from '../shared/wave'
@@ -78,10 +79,10 @@ function startsIn(title: string, start: number, now: number, clock: typeof forma
 /** Keep native and hidden-test menus identical; only the native icon is optional. */
 export function trayItems(active: { id?: string; eventId?: string | null; title: string; paused?: boolean; fallingBehind?: boolean } | null, events: CalEvent[] = [], recent: Recent[] = [], now = Date.now(), os = 'darwin', clock = formatTrayTime, mics?: MicsView): TrayItem[] {
   const sep: TrayItem = { id: 'sep', label: '', enabled: true }
-  const open: TrayItem = { id: 'open', label: t('Open Yogurt'), enabled: true }
-  const ask: TrayItem = { id: 'ask', label: t('Ask Yogurt'), enabled: true }
+  const open: TrayItem = { id: 'open', label: t('Open {product}'), enabled: true }
+  const ask: TrayItem = { id: 'ask', label: t('Ask {product}'), enabled: true }
   const settings: TrayItem = { id: 'settings', label: t('Settings…'), accelerator: os === 'darwin' ? 'Command+,' : 'Ctrl+,', enabled: true }
-  const quit: TrayItem = { id: 'quit', label: t('Quit Yogurt'), enabled: true }
+  const quit: TrayItem = { id: 'quit', label: t('Quit {product}'), enabled: true }
   const microphone: TrayItem = { id: 'microphone', label: t('Microphone'), enabled: true, submenu: [
     { id: 'mic:', label: os !== 'darwin' && mics?.defaultName ? `${t('Auto')} · ${mics.defaultName}` : t('Auto'),
       sublabel: os === 'darwin' ? mics?.defaultName ?? undefined : undefined, checked: !mics?.choice, enabled: !!mics },
@@ -114,7 +115,7 @@ export function trayItems(active: { id?: string; eventId?: string | null; title:
   }
   const recording: TrayItem[] = active ? [
     { id: 'status', label: active.paused ? t('Paused · {title}', { title: active.title }) : t('Recording · {title}', { title: active.title }), enabled: false },
-    ...(active.fallingBehind ? [{ id: 'warning' as const, label: t('Yogurt is falling behind. Some lines may be missing.'), enabled: false }] : []),
+    ...(active.fallingBehind ? [{ id: 'warning' as const, label: t('{product} is falling behind. Some lines may be missing.'), enabled: false }] : []),
     { id: 'pause', label: active.paused ? t('Resume recording') : t('Pause recording'), enabled: true },
     { id: 'stop', label: t('Stop recording'), enabled: true },
     sep,
@@ -126,7 +127,7 @@ export function trayItems(active: { id?: string; eventId?: string | null; title:
 /** macOS shows the timer beside its template icon, except while Yogurt's pill or notch is on screen showing the recording
  * (indicatorShown): one live timer on screen. Other platforms mark the running timer in the tooltip. */
 export function trayLook(os: string, active: { paused: boolean; indicatorShown?: boolean } | null, elapsedMs: number, next?: CalEvent, now = Date.now(), clock = formatTrayTime, named = true): { icon: 'tray' | 'tray-titled' | 'tray-color' | 'tray-recording'; template: boolean; title: string | null; tooltip: string } {
-  const tooltip = active?.paused ? t('Recording paused') : active ? t('Yogurt is recording') : 'Yogurt'
+  const tooltip = active?.paused ? t('Recording paused') : active ? t('{product} is recording') : productName
   const title = trayTitle(active ? { elapsedMs, paused: active.paused } : null, next, now, clock, named)
   if (os === 'darwin') {
     const shown = active?.indicatorShown ? '' : title

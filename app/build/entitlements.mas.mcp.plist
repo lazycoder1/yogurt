@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Teardown MAS build: yogurt-mcp only. An AI app (Codex, Claude, …) starts it, so it cannot inherit Teardown's
+  sandbox (inherit only works for a child of the sandboxed app): it gets a sandbox of its own, as every program in
+  a store bundle must be sandboxed. The shared app group is how it reaches Teardown's socket and quit mark at
+  ~/Library/Group Containers/4QW5T392AR.com.lazybuilds.teardown/ (src/shared/project.ts appGroup,
+  native/yogurt-mcp/main.swift). No network: the socket is a Unix socket in the group folder.
+-->
+<plist version="1.0">
+<dict>
+  <key>com.apple.security.app-sandbox</key><true/>
+  <key>com.apple.security.application-groups</key>
+  <array><string>4QW5T392AR.com.lazybuilds.teardown</string></array>
+</dict>
+</plist>

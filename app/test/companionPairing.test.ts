@@ -1,3 +1,4 @@
+import { productName } from '../src/shared/project'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { Server } from 'node:net'
@@ -47,7 +48,7 @@ describe('companion pairing', () => {
     expect(result.desktop!.name).toBe(name)
     expect(JSON.stringify(result.start)).not.toContain(name)
     for (const advert of adverts.filter(a => a !== null)) {
-      expect(advert.name).toBe(`Yogurt ${c.desktopId.slice(0, 8)}`)
+      expect(advert.name).toBe(`${productName} ${c.desktopId.slice(0, 8)}`)
       expect(Object.keys(advert.txt).sort()).toEqual(['id', 'pairing', 'v'])
     }
   })

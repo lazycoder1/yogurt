@@ -540,7 +540,7 @@ it.each([
   expect(options.at(-1).props.disabled).toBe(os === 'darwin' && !showInMenuBar)
   const hint = renderToStaticMarkup(find(tree, select.props['aria-describedby']))
   expect(hint).toContain(os === 'darwin' && !showInMenuBar
-    ? 'Show Yogurt in the menu bar to turn this off.' : 'Appears while you record with Yogurt in the background.')
+    ? 'Show Teardown in the menu bar to turn this off.' : 'Appears while you record with Teardown in the background.')
   expect(hint.includes('The Notch option uses your MacBook’s built-in screen.')).toBe(os === 'darwin' && (notchAvailable || recordingIndicator === 'notch'))
 })
 
@@ -2224,10 +2224,10 @@ it('indexes transcription timing in Recording & notes in every language', async 
       const control = find(page, 'settings-transcription-timing')
       expect(control.props.value).toBe('live')
       expect(control.props['aria-describedby']).toBe('transcription-timing-description')
-      expect(find(page, 'transcription-timing-description').props.children).toBe(t('Yogurt transcribes while you record.'))
+      expect(find(page, 'transcription-timing-description').props.children).toBe(t('{product} transcribes while you record.'))
       const summary = find(page, 'settings-summary-timing')
       expect(summary.props.value).toBe('after-call')
-      expect(find(page, 'summary-timing-description').props.children).toBe(t('Yogurt writes a summary when the transcript is ready.'))
+      expect(find(page, 'summary-timing-description').props.children).toBe(t('{product} writes a summary when the transcript is ready.'))
     }
   } finally { setLanguage('en') }
 })

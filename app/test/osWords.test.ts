@@ -29,35 +29,35 @@ describe('Mac text', () => {
     "Calendars from the Mac's Calendar app appear above automatically.",
     'Connect the calendars on this Mac to see your upcoming meetings.',
     'Everything stays on your Mac.',
-    // Teardown's freeze (main/teardown.ts): Screen Recording is the Mac's permission
-    'If the Mac asks, quit and reopen Yogurt. Then press the freeze shortcut again.',
+    // {product}'s freeze (main/teardown.ts): Screen Recording is the Mac's permission
+    'If the Mac asks, quit and reopen {product}. Then press the freeze shortcut again.',
     'Its notes, transcript and recording are removed from this Mac for good.',
     'Kept on this Mac, even after the meeting is deleted.',
     'Match my Mac',
     'No calendars found on this Mac.',
-    'Open Yogurt when your Mac starts',
+    'Open {product} when your Mac starts',
     'Saved on this Mac',
-    'The Mac turns on Screen Recording for Yogurt once it reopens. Then press the freeze shortcut again.',
+    'The Mac turns on Screen Recording for {product} once it reopens. Then press the freeze shortcut again.',
     'This conversation is removed from this Mac for good. Your meetings stay as they are.',
-    'Yogurt needs a Mac with at least 8 GB of memory.',
+    '{product} needs a Mac with at least 8 GB of memory.',
     "Your Mac's sound",
-    'Your organization manages Screen Recording on this Mac, so Yogurt can’t freeze the screen.',
+    'Your organization manages Screen Recording on this Mac, so {product} can’t freeze the screen.',
     'this Mac',
     '{count} meetings, with their notes, transcripts and recordings, are removed from this Mac for good.',
   ]
   it('uses Mac wording only for Mac-specific features', () => {
-    expect(keys.filter((k) => /\bMac\b/.test(k))).toEqual(MAC)
+    expect(keys.filter((k) => /\bMac\b/.test(k))).toEqual([...MAC].sort())
   })
   it('keeps the ⌘, menu bar, Finder and System Settings words', () => {
-    for (const k of ['Ask Yogurt (⌘J)', 'Menu bar and Dock', 'Menu bar only', 'Dock only', 'Show in Finder', 'Open System Settings', 'Turn it on in System Settings'])
+    for (const k of ['Ask {product} (⌘J)', 'Menu bar and Dock', 'Menu bar only', 'Dock only', 'Show in Finder', 'Open System Settings', 'Turn it on in System Settings'])
       expect(keys).toContain(k)
   })
   it('has a Windows and Linux sentence beside each one shown there', () => {
     for (const k of [
       'Everything stays on your computer.', 'Saved on this computer',
-      'Yogurt stores your meetings, notes and audio on this computer.', 'Apps on this computer can read your meetings, notes, transcripts and recordings. If an app uses an online AI, what it reads goes to that AI.',
-      'Match Windows', 'Match my system', 'Open Yogurt when Windows starts', 'Open Yogurt when you log in',
-      'Show Yogurt in the notification area', 'Show Yogurt in the tray', 'Show in File Explorer', 'Show in Files',
+      '{product} stores your meetings, notes and audio on this computer.', 'Apps on this computer can read your meetings, notes, transcripts and recordings. If an app uses an online AI, what it reads goes to that AI.',
+      'Match Windows', 'Match my system', 'Open {product} when Windows starts', 'Open {product} when you log in',
+      'Show {product} in the notification area', 'Show {product} in the tray', 'Show in File Explorer', 'Show in Files',
     ]) expect(keys).toContain(k)
   })
 })

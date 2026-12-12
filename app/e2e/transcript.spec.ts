@@ -160,9 +160,9 @@ test('transcription trouble shows in the widget in plain words', async () => {
     await fake(app, 'warn', 'falling-behind')
     // the recorder shows a warning sign; the words are inside the expanded recorder
     const w = await windowOf(app, '#widget')
-    await expect(w.getByTestId('widget-note')).toHaveText('Yogurt is falling behind. Some lines may be missing.')
+    await expect(w.getByTestId('widget-note')).toHaveText('Teardown is falling behind. Some lines may be missing.')
     await fake(app, 'warn', 'transcribe-failed')
-    await expect(w.getByTestId('widget-note')).toHaveText('Some lines are missing for now. Yogurt will fill them in from the recording after the meeting.')
+    await expect(w.getByTestId('widget-note')).toHaveText('Some lines are missing for now. Teardown will fill them in from the recording after the meeting.')
   } finally { await app.close() }
 })
 

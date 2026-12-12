@@ -11,13 +11,16 @@ import { micIsOff, type RecordingIndicator } from '../shared/types'
 import { floatingType, floatOverFullScreen } from './float'
 import { isFake } from './paths'
 import { t, onLanguage } from '../shared/i18n'
-import { MAX_WIDGET_SURFACE, notchLayout, type DisplayNotch, widgetLayout, widgetDragLayout, widgetRestLayout, widgetSizedPill, widgetContains, type WidgetSurface, type WidgetLayout } from '../shared/widgetMorph'
+import { MAX_WIDGET_SURFACE, PILL_FIRST_HEIGHT, PILL_WIDTH, notchLayout, type DisplayNotch, widgetLayout, widgetDragLayout, widgetRestLayout, widgetSizedPill, widgetContains, type WidgetSurface, type WidgetLayout } from '../shared/widgetMorph'
 
 const BACKGROUND = process.env.YOGURT_BACKGROUND === '1'
-const FIRST_W = 79, FIRST_H = 42
+/** The resting pill is a narrow column (logo, level, screenshot button); the renderer measures its real height. */
+const FIRST_W = PILL_WIDTH, FIRST_H = PILL_FIRST_HEIGHT
+/** The smallest and largest pill the renderer may ask for, either way. */
+const MIN_SIDE = 40, MAX_SIDE = 340
 
 /** Remembered while Yogurt runs, including the next meeting and temporary warning cards. */
-let lastWidth = FIRST_W
+let lastSize = { width: FIRST_W, height: FIRST_H }
 let lastPosition: { x: number; y: number } | null = null
 
 function fit(bounds: Electron.Rectangle): Electron.Rectangle {
@@ -29,8 +32,9 @@ function fit(bounds: Electron.Rectangle): Electron.Rectangle {
   }
 }
 
+/** Against the right edge of the work area, a little above the middle; a dragged position wins (createWindow). */
 function initialPill(area: Electron.Rectangle) {
-  return { x: area.x + area.width - lastWidth - 12, y: Math.round(area.y + area.height * 0.38), width: lastWidth, height: FIRST_H }
+  return { x: area.x + area.width - lastSize.width - 12, y: Math.round(area.y + area.height * 0.38), ...lastSize }
 }
 
 function createWindow(os = 'darwin'): BrowserWindow {
@@ -195,7 +199,7 @@ export function createWidget(d: { open(meetingId: string): void; stop(meetingId:
     screen.on('display-removed', displayChanged)
     screen.on('display-metrics-changed', displayChanged)
     const w = win = createWindow(d.windowOs); sized = false; ignoring = true; sentPointer = null
-    pill = { ...lastPosition!, width: lastWidth, height: FIRST_H }
+    pill = { ...lastPosition!, ...lastSize }
     layout = widgetLayout(pill, screen.getDisplayMatching(pill).workArea)
     w.on('closed', () => { if (win === w) { clearTimeout(pointerTimer); win = undefined } })
     if (retired) closeAfterLoad(retired)
@@ -325,16 +329,18 @@ export function createWidget(d: { open(meetingId: string): void; stop(meetingId:
     if (!win || win.isDestroyed() || e.sender !== win.webContents || !dragPosition) return
     lastPosition = { x: pill.x, y: pill.y }
     dragPosition = null; dragFrame = null
-    if (layout && surface && surface.height > FIRST_H + 1) place(widgetRestLayout(layout, screen.getDisplayMatching(pill).workArea, surface.height))
+    // a surface taller than the resting pill was dragged while the card was open
+    if (layout && surface && surface.height > pill.height + 1) place(widgetRestLayout(layout, screen.getDisplayMatching(pill).workArea, surface.height))
     else place()
   })
   ipcMain.on('widget:size', (e, w: unknown, h: unknown) => {
-    if (!win || win.isDestroyed() || !layout || layout.notch || e.sender !== win.webContents || typeof w !== 'number' || !Number.isFinite(w) || w < 60 || w > 340 || h !== FIRST_H || pressed) return
-    const next = widgetSizedPill(layout, w)
-    if (next.width === pill.width) return
+    const side = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n) && n >= MIN_SIDE && n <= MAX_SIDE
+    if (!win || win.isDestroyed() || !layout || layout.notch || e.sender !== win.webContents || !side(w) || !side(h) || pressed) return
+    const next = widgetSizedPill(layout, w, h)
+    if (next.width === pill.width && next.height === pill.height) return
     // Remember the measured pill without moving the native window that contains both shapes.
     layout = { ...layout, pill: next }
-    lastWidth = next.width
+    lastSize = { width: next.width, height: next.height }
     pill = { ...next, x: layout.bounds.x + next.x, y: layout.bounds.y + next.y }
     lastPosition = { x: pill.x, y: pill.y }
     win.webContents.send('widget:layout', layout)

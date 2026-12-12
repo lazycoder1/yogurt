@@ -19,7 +19,7 @@ const api: YogurtApi = {
   reportRendererError: report => ipcRenderer.send('renderer:error', report),
   platform: process.platform,
   os: platformOf(process.platform, process.env),
-  capabilities: capabilities(platformOf(process.platform, process.env)),
+  capabilities: capabilities(platformOf(process.platform, process.env), !!process.mas),
   fake: process.env.YOGURT_FAKE === '1',
   phone: phoneCompanionOn(process.env),
   models: {
@@ -266,6 +266,7 @@ const api: YogurtApi = {
   onboarding: {
     plan: () => ipcRenderer.invoke('onboarding:plan'),
     introSeen: () => ipcRenderer.invoke('onboarding:intro-seen'),
+    teardownSeen: () => ipcRenderer.invoke('onboarding:teardown-seen'),
     done: () => ipcRenderer.invoke('onboarding:done'),
     nudge: () => ipcRenderer.invoke('onboarding:nudge'),
     dismissNudge: () => ipcRenderer.invoke('onboarding:dismiss-nudge'),
@@ -285,6 +286,7 @@ const api: YogurtApi = {
   },
   teardown: {
     frame: () => ipcRenderer.invoke('teardown:frame'),
+    freeze: () => ipcRenderer.invoke('teardown:freeze'),
     onFrame: fn => { const on = () => fn(); ipcRenderer.on('teardown:frame', on); return () => { ipcRenderer.off('teardown:frame', on) } },
     ready: token => ipcRenderer.send('teardown:ready', token),
     save: (token, png, notes, width, height, steps) => ipcRenderer.invoke('teardown:save', token, png, notes, width, height, steps),
@@ -310,6 +312,7 @@ const api: YogurtApi = {
     remove: (id) => ipcRenderer.invoke('dictation:remove', id),
     clear: () => ipcRenderer.invoke('dictation:clear'),
     allowPaste: () => ipcRenderer.invoke('dictation:allow-paste'),
+    allowKeys: () => ipcRenderer.invoke('dictation:allow-keys'),
     pasteExplanation: (show) => ipcRenderer.invoke('dictation:paste-explanation', show),
     onSettings: (fn) => { const f = () => fn(); ipcRenderer.on('dictation:settings-changed', f); return () => { ipcRenderer.off('dictation:settings-changed', f) } },
     audio: (samples, startedAt) => ipcRenderer.send('dictation:audio', samples, startedAt),

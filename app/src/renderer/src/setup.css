@@ -3,12 +3,12 @@
 .settings-titlebar-space { height:52px;flex:none; }
 .settings-screen>.native-folder { height:auto;flex:1;padding-top:0; }
 .settings-description.settings-legal { margin-block-start:20px; }
-.settings-scroll { flex:1;min-height:0;overflow-y:auto;scrollbar-gutter:stable;background:var(--bg); }
+.settings-scroll { flex:1;min-height:0;overflow-y:auto;scrollbar-gutter:stable;background:var(--reading-surface,var(--bg)); }
 .settings-content { width:100%;max-width:800px;margin-inline:auto;padding:24px clamp(12px,3cqw,32px) 40px; }
 .settings-heading { font-size:26px;line-height:32px;font-weight:600;letter-spacing:-.7px; }
 .settings-intro { margin-top:6px;font-size:13px;line-height:20px;color:var(--muted); }
-.settings-section-heading { margin:32px 0 12px;font-size:14px;line-height:20px;font-weight:600;color:var(--ink); }
-.settings-group { border:1px solid var(--line);border-radius:12px;background:var(--float);box-shadow:0 1px 2px #00000006,inset 0 1px 0 #ffffff05; }
+.settings-section-heading { margin:32px 0 12px;font-size:11px;line-height:20px;font-weight:600;text-transform:uppercase;letter-spacing:.1em;color:var(--muted); }
+.settings-group { border:1px solid var(--line);border-radius:12px;background:var(--float);box-shadow:none; }
 .settings-row { position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:18px;min-height:76px;padding:18px 20px; }
 .settings-row+.settings-row::before,
 .settings-group>.settings-row+.loading-content .settings-row::before,
@@ -52,7 +52,7 @@
 .settings-toggle[aria-checked=true] { background:var(--primary);border-color:var(--primary);box-shadow:inset 0 1px 2px #00000014; }
 .settings-toggle:hover:not([aria-checked=true],:disabled,[aria-disabled=true]) { border-color:var(--muted); }
 .settings-toggle-knob { position:absolute;inset-block-start:2px;inset-inline-start:2px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform var(--dur-base) var(--ease-soft),width var(--dur-micro) var(--ease-out); }
-.settings-toggle[aria-checked=true] .settings-toggle-knob { background:var(--primary-ink);box-shadow:0 1px 3px #0003,inset 0 0 0 .5px #0000000a;transform:translateX(16px); }
+.settings-toggle[aria-checked=true] .settings-toggle-knob { background:#fff;box-shadow:0 1px 3px #0003,inset 0 0 0 .5px #0000000a;transform:translateX(16px); }
 .settings-toggle:dir(rtl)[aria-checked=true] .settings-toggle-knob { transform:translateX(-16px); }
 /* the knob slides past and settles, and stretches toward where it's going while pressed */
 .settings-toggle:active:not(:disabled,[aria-disabled=true]) .settings-toggle-knob { width:20px; }
@@ -178,18 +178,15 @@
  * note keep their place on every screen (fixed room for each), so only the words change.
  */
 .ob {
-  --ob-stage-bg: radial-gradient(90% 70% at 50% 40%, #FFFFFF 0%, color-mix(in srgb,var(--accent) 2%,#FAFAFA) 48%, color-mix(in srgb,var(--accent) 2%,#F3F3F3) 100%);
-  --ob-stage-line: color-mix(in srgb,var(--accent) 2%,#EFEFEF);
-  --ob-card-shadow: 0 1px 2px #17171A0A, 0 10px 28px -8px color-mix(in srgb,var(--accent) 8%,transparent);
+  --ob-stage-bg: radial-gradient(90% 70% at 50% 40%, var(--card), var(--chrome));
+  --ob-stage-line: var(--line);
+  --ob-card-shadow: var(--shadow-soft);
   --ob-desk: linear-gradient(160deg, color-mix(in srgb,var(--accent) 11%,var(--card)), color-mix(in srgb,var(--accent) 4%,var(--card)) 55%, color-mix(in srgb,var(--accent) 6%,var(--card)));
   --ob-desk-bar: #FFFFFF99;
   display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.08fr);flex:1;min-height:0;
 }
 @media (prefers-color-scheme: dark) {
   .ob {
-    --ob-stage-bg: radial-gradient(90% 70% at 50% 40%, color-mix(in srgb,var(--accent) 4%,#222) 0%, color-mix(in srgb,var(--accent) 2%,#1E1E1E) 52%, #1D1D1F 100%);
-    --ob-stage-line: #2C2C30;
-    --ob-card-shadow: 0 1px 2px #00000033, 0 14px 32px -10px #00000080;
     --ob-desk: linear-gradient(160deg, color-mix(in srgb,var(--accent) 11%,var(--card)), color-mix(in srgb,var(--accent) 4%,var(--card)) 60%, var(--card));
     --ob-desk-bar: #00000040;
   }
@@ -199,34 +196,42 @@
 .ob-main { display:flex;flex:1;flex-direction:column;justify-content:center;padding-block:28px; }
 .ob-copy { display:flex;flex-direction:column;max-width:400px;animation:ob-in 320ms var(--ease-out) both; }
 /* two lines of room, words at the bottom: a short headline sits right above its sentence, and the sentence never moves */
-.ob-title { display:flex;align-items:flex-end;min-height:2.2em;font-size:36px;line-height:1.1;font-weight:600;letter-spacing:-.025em;color:var(--heading); }
+.ob-title { font-family:var(--font-display);display:flex;align-items:flex-end;min-height:2.2em;font-size:36px;line-height:1.1;font-weight:600;letter-spacing:-.025em;color:var(--heading); }
 .ob-title>span { text-wrap:balance; }
 .ob-text { min-height:66px;margin-top:14px;max-width:372px;font-size:14.5px;line-height:22px;color:var(--muted);text-wrap:pretty; }
 .ob-actions>.text-action { min-width:112px;padding-inline:19px; }
 .ob-actions { font-size:13px;line-height:18px;display:flex;align-items:center;gap:8px;min-height:36px;margin-top:24px; }
 .ob-note-slot { min-height:80px;margin-top:18px; }
+/* Teardown's three ways in, under the sentence */
+.ob-how { display:flex;flex-direction:column;gap:8px;max-width:372px;margin:14px 0 0;padding:0;list-style:none;font-size:13px;line-height:19px;color:var(--written); }
+.ob-how li { display:flex;align-items:flex-start;gap:10px; }
+.ob-how-icon { display:grid;flex:none;place-items:center;width:24px;height:24px;border-radius:7px;background:var(--float);box-shadow:inset 0 0 0 1px var(--line);color:var(--muted); }
+.ob-how li > span:last-child { padding-top:2px; }
+.ob-how kbd { padding:0 5px;border-radius:5px;background:var(--float);box-shadow:inset 0 0 0 1px var(--line);font:inherit;font-weight:550;white-space:nowrap; }
 .ob-foot { display:flex;flex:none;align-items:center;justify-content:space-between;gap:16px;min-height:20px; }
 .ob-foot .setup-status { flex:1;min-width:0;justify-content:flex-end;text-align:end; }
 .ob-foot .setup-status>span { min-height:34px;display:flex;align-items:center;justify-content:flex-end; }
 .ob-steps { display:flex;flex:none;gap:5px; }
 .ob-steps span { width:22px;height:3px;border-radius:2px;background:var(--line);transition:background-color 300ms ease; }
 .ob-steps [data-done=true] { background:var(--accent); }
+/* seven steps (a fresh install) leave the download status room for one line */
+.ob-steps:has(span:nth-child(6)) span { width:16px; }
 
 /* One button system: primary and quiet share the height, radius, padding and type; quiet has no fill until hovered */
 .ob-button { display:inline-flex;align-items:center;justify-content:center;gap:7px;height:36px;min-width:112px;padding:0 18px;border:1px solid transparent;border-radius:9px;font-size:13px;line-height:18px;font-weight:550;white-space:nowrap;transition:background-color var(--dur-micro) ease,color var(--dur-micro) ease,box-shadow var(--dur-micro) ease,transform var(--dur-micro) var(--ease-out); }
 .ob-button:active:not(:disabled) { transform:scale(.97); }
 .ob-button:disabled { opacity:.55;cursor:default; }
-.ob-button.primary { color:var(--primary-ink);background:linear-gradient(180deg,#FFFFFF24,transparent 60%,#00000009),var(--primary);border-color:var(--primary-hover);box-shadow:inset 0 1px 0 #FFFFFF40,0 1px 2px #0000002E,0 4px 12px -4px color-mix(in srgb,var(--accent) 45%,transparent); }
+.ob-button.primary { color:var(--primary-ink);background:var(--primary);border-color:var(--primary-border); }
 .ob-button.primary:hover:not(:disabled) { background-color:var(--primary-hover); }
 .ob-button:focus-visible { outline:2px solid var(--focus);outline-offset:2px; }
-@media (prefers-color-scheme: dark) {
-  .ob-button.primary { box-shadow:inset 0 1px 0 #FFFFFF33,0 1px 2px #00000066,0 6px 16px -6px color-mix(in srgb,var(--accent) 65%,transparent); }
-}
 
 .ob-note { display:flex;flex-direction:column;align-items:flex-start;gap:3px;max-width:372px;font-size:12px;line-height:18px;color:var(--muted); }
 .ob-note-line { display:flex;align-items:center;gap:7px; }
 .ob-note-line svg { flex:none;color:var(--accent); }
 .ob-note-error { color:var(--danger); }
+/* a link inside a note reads as one, not as more muted text */
+.ob-note>.text-action { color:var(--accent);text-decoration:underline;text-underline-offset:3px; }
+.ob-note>.text-action:hover:not(:disabled) { color:var(--ink); }
 .ob-link { display:inline-flex;align-items:center;gap:6px;height:26px;margin-inline-start:-7px;padding-inline:7px;border-radius:6px;font-size:12px;font-weight:500;color:var(--accent);transition:background-color var(--dur-micro) ease; }
 .ob-link:hover { background:var(--control); }
 .ob-link:focus-visible { outline:2px solid var(--focus);outline-offset:1px; }
@@ -341,9 +346,16 @@
 
 
 /* names from calls: the call shows who is there and who is talking; Them becomes that name */
-.ob-call { position:relative;width:100%;padding:5px 5px 0;border-radius:12px;background:#1E1C22;box-shadow:var(--ob-card-shadow); }
+/* Teardown: a mark drawn over the frozen call */
+.ob-freeze { gap:14px; }
+.ob-freeze-frame { position:relative;width:100%; }
+.ob-freeze-ink { position:absolute;inset:0;width:100%;height:100%;fill:none;stroke:var(--accent);stroke-width:3;stroke-linecap:round;pointer-events:none; }
+.ob-freeze-ink path { vector-effect:non-scaling-stroke;stroke-dasharray:1;stroke-dashoffset:1;animation:ob-ink 700ms var(--ease-out) 300ms forwards; }
+@keyframes ob-ink { to { stroke-dashoffset:0; } }
+@media (prefers-reduced-motion: reduce) { .ob-freeze-ink path { animation:none;stroke-dashoffset:0; } }
+.ob-call { position:relative;width:100%;padding:5px 5px 0;border-radius:12px;background:var(--pill);box-shadow:var(--ob-card-shadow); }
 .ob-call-grid { display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px; }
-.ob-tile { position:relative;overflow:hidden;border-radius:7px;background:#2D2A33; }
+.ob-tile { position:relative;overflow:hidden;border-radius:7px;background:var(--widget-line); }
 .ob-tile img { display:block;width:100%;height:auto;aspect-ratio:1;object-fit:cover; }
 .ob-tile[data-talking=true]::after { content:"";position:absolute;inset:0;border:2px solid #5BD48A;border-radius:inherit; }
 .ob-tile-name { position:absolute;inset-block-end:5px;inset-inline-start:5px;padding-inline:5px;border-radius:4px;background:#000a;color:white;font-size:10px;line-height:15px; }
@@ -386,7 +398,7 @@
 .ob-switch-on::after { animation:ob-switch-knob 3.6s ease infinite; }
 @keyframes ob-row { 0%,25% { background:transparent; } 35%,88% { background:var(--accent-soft); } 100% { background:transparent; } }
 @keyframes ob-switch-bg { 0%,35% { background:var(--control-pressed); } 45%,90% { background:var(--primary); } 100% { background:var(--control-pressed); } }
-@keyframes ob-switch-knob { 0%,35%,100% { transform:translateX(0); } 45%,90% { transform:translateX(var(--knob-travel));background:var(--primary-ink); } }
+@keyframes ob-switch-knob { 0%,35%,100% { transform:translateX(0); } 45%,90% { transform:translateX(var(--knob-travel));background:#fff; } }
 
 /* a wide stage draws the picture larger, so it fills its room the way a product shot would */
 @container (min-width: 520px) { .ob-scene,.ob-settings { zoom:1.22; } }
@@ -428,7 +440,7 @@
   .ob-swap-from { animation:none;opacity:0; }
   .ob-swap-to { animation:none;opacity:1;filter:none; }
   .ob-switch-on { animation:none;background:var(--primary); }
-  .ob-switch-on::after { animation:none;transform:translateX(var(--knob-travel));background:var(--primary-ink); }
+  .ob-switch-on::after { animation:none;transform:translateX(var(--knob-travel));background:#fff; }
   .ob-settings-yogurt { background:var(--accent-soft); }
 }
 
@@ -499,7 +511,7 @@ button.settings-row:focus-visible { --arrow-offset:2px;background-color:var(--ro
 .settings-filter-clear { display:grid;place-items:center;width:25px;height:25px;flex:none;color:var(--muted);border-radius:4px; }
 .settings-nav-list { overflow:auto;min-height:0;overscroll-behavior:contain; }
 .settings-nav-list h1:not(.sr-only) { margin:4px var(--nav-inset) 8px;font-size:13px;font-weight:500;color:var(--muted); }
-.settings-nav-list .workspace-nav { min-height:35px;height:auto;padding-block:7px;line-height:18px; }
+.settings-nav-list .workspace-nav { min-height:36px;height:auto;padding-block:7px;line-height:18px; }
 .settings-nav-result,.settings-nav-empty { width:100%;padding:6px var(--nav-inset);text-align:start;font-size:13px;line-height:18px;color:var(--muted);overflow-wrap:anywhere; }
 .settings-nav-result { padding-inline-start:calc(var(--nav-inset) + 26px);border-radius:6px; }
 @media (hover:hover) { .settings-nav-result:hover { background-color:var(--row-hover); } }

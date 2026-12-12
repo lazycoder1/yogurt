@@ -29,6 +29,17 @@ describe('permission status from the helper', () => {
     expect(calls.map((c) => c[0])).toEqual(['permissions', 'ax-auth', 'permissions'])
     expect(SETTINGS_URL.accessibility).toMatch(/Privacy_Accessibility$/)
   })
+  it('the store build asks for call audio by starting a tap and, with no private TCC to read, says asked after', async () => {
+    let asked = false
+    const taps: number[] = []
+    const p = createPermissions({ helper: async () => ({ systemAudio: 0 }), notifications: () => 'unknown', askNotifications: async () => 'unknown', open: () => {},
+      store: { askAudio: async () => { taps.push(1) }, audioAsked: () => asked, setAudioAsked: () => { asked = true } } })
+    // whatever the helper says, the store build doesn't know
+    expect((await p.status()).systemAudio).toBe('unknown')
+    expect(await p.request('systemAudio')).toBe('asked')
+    expect(taps).toHaveLength(1)
+    expect((await p.status()).systemAudio).toBe('asked')
+  })
   it('a failing helper reads as unknown, never an error', async () => {
     const p = createPermissions({ helper: async () => { throw new Error('gone') }, notifications: () => 'unknown', askNotifications: async () => 'unknown', open: () => {} })
     expect(await p.status()).toEqual({ mic: 'unknown', systemAudio: 'unknown', calendar: 'unknown', accessibility: 'unknown', notifications: 'unknown', screen: 'unknown' })

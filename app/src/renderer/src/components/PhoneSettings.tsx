@@ -69,14 +69,14 @@ function PhoneSection() {
       <TriangleAlert size={18} aria-hidden="true" />
       <div className="phone-network-copy">
         {globalThis.window?.yogurt?.platform === 'darwin' ? <>
-          <p className="phone-network-title">{t('Yogurt needs Local Network access')}</p>
-          <p className="phone-network-body">{t('Allow Yogurt in Local Network settings. If it isn’t listed, restart Yogurt.')}</p>
+          <p className="phone-network-title">{t('{product} needs Local Network access')}</p>
+          <p className="phone-network-body">{t('Allow {listed} in Local Network settings. If it isn’t listed, restart {listed}.')}</p>
           <button type="button" data-settings-item data-testid="phone-network-settings" className="workspace-button" onClick={() => void window.yogurt.companion.openNetworkSettings().catch(() => {})}>{t('Open Privacy & Security settings')}</button>
-        </> : <p>{t("Your iPhone can't see this computer. Allow Yogurt through your firewall on private networks.")}</p>}
+        </> : <p>{t("Your iPhone can't see this computer. Allow {listed} through your firewall on private networks.")}</p>}
       </div>
     </div>
-  const notice = status?.error === 'keychain' ? t("Yogurt couldn't reach this computer's secure storage, so it can't pair right now.")
-    : failed || status?.error === 'listen' ? t("Yogurt couldn't start pairing. Try again.")
+  const notice = status?.error === 'keychain' ? t("{product} couldn't reach this computer's secure storage, so it can't pair right now.")
+    : failed || status?.error === 'listen' ? t("{product} couldn't start pairing. Try again.")
     : status?.pairingClosed === 'tooMany' ? t('Too many wrong codes. Start pairing again.')
     : status?.pairingClosed === 'expired' ? t('The code ran out. Start pairing again.')
     : ''
@@ -105,7 +105,7 @@ function PhoneSection() {
               {status.connected && <span data-testid="phone-live-dot" aria-hidden="true" className="phone-live-dot inline-block size-2 shrink-0 rounded-full" style={{ backgroundColor: 'var(--status-live)' }} />}
               {status.connected ? t('Connected') : paired.lastSeen == null ? t('Not connected yet') : lastSeen(paired.lastSeen, now)}
             </p>}
-          {status.error === 'listen' && <p role="alert" data-testid="phone-notice" className="settings-description text-danger">{t("Your iPhone can't reach this computer right now. Try restarting Yogurt.")}</p>}
+          {status.error === 'listen' && <p role="alert" data-testid="phone-notice" className="settings-description text-danger">{t("Your iPhone can't reach this computer right now. Try restarting {product}.")}</p>}
         </div>
         {confirming ? <div className="flex shrink-0 gap-2">
           <button type="button" data-testid="phone-unpair-cancel" disabled={busy} onClick={() => setConfirming(false)} className="workspace-button">{t('Cancel')}</button>

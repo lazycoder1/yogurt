@@ -6,7 +6,7 @@ import { tidyCitations } from './citations'
  * what is copied is what is shown. The person's own words keep their text, not their styling.
  */
 import { language, t } from './i18n'
-import { projectWebsite } from './project'
+import { productName, projectWebsite } from './project'
 import { docToMd, escapeText, mdToDoc, type PMNode } from './markdown'
 import { clock, joinSaid, turns } from './transcript'
 import type { Meeting, NoteStatus, Segment } from './types'
@@ -98,9 +98,9 @@ export function toClipboard(md: string, includeCredit = false): { text: string; 
   const doc = mdToDoc(md)
   const text = docText(doc), html = docHtml(doc)
   if (!includeCredit || !text.trim()) return { text, html }
-  const link = `<a href="${projectWebsite}" style="color:inherit">Yogurt</a>`
+  const link = `<a href="${projectWebsite}" style="color:inherit">${productName}</a>`
   return {
-    text: `${text}\n\n${recordedWith('Yogurt')} · ${siteName}`,
+    text: `${text}\n\n${recordedWith(productName)} · ${siteName}`,
     html: `${html}<p style="margin:1em 0 0;color:#767676"><small>${recordedWith(link)} · ${siteName}</small></p>`,
   }
 }
@@ -144,7 +144,7 @@ export function transcriptDoc(lines: Segment[], o: { gap?: boolean } = {}): PMNo
 function headLines(meeting: Pick<Meeting, 'title' | 'startedAt' | 'attendees'>, includeCredit: boolean): string[] {
   const when = new Date(meeting.startedAt).toLocaleString(language(), { dateStyle: 'long', timeStyle: 'short' })
   const title = meeting.title.replace(/\s+/g, ' ').trim()
-  const dateLine = includeCredit ? `${when} · ${recordedWith(`[Yogurt](${projectWebsite})`)}` : when
+  const dateLine = includeCredit ? `${when} · ${recordedWith(`[${productName}](${projectWebsite})`)}` : when
   const head = [`# ${escapeText(title)}`, '', dateLine]
   const people = meeting.attendees.map((a) => a.name.trim()).filter(Boolean)
   if (people.length) head.push('', t('With: {names}', { names: people.join(', ') }))

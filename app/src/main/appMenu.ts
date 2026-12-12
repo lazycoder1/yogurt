@@ -1,6 +1,7 @@
 import { app, BrowserWindow, ipcMain, Menu, type BaseWindow, type MenuItemConstructorOptions } from 'electron'
 import { onLanguage, t } from '../shared/i18n'
 import { quitByUser } from './quitByUser'
+import { productName } from '../shared/project'
 
 /**
  * The Mac's menu bar for Yogurt: Electron's own menu, with every label in the interface language
@@ -13,7 +14,7 @@ const undoItems = (os: string, pageUndo?: PageUndo): MenuItemConstructorOptions[
   ...(pageUndo ? { id: `page-${role}`, accelerator: role === 'undo' ? 'CommandOrControl+Z' : os === 'darwin' ? 'Shift+Command+Z' : 'Ctrl+Y', click: (_item, window) => pageUndo(role, window) } : { role }),
 }))
 
-export function appMenuTemplate(name = app.name, sidebar?: { open: boolean | null; toggle(): void }, reopen?: () => void, os = 'darwin', hide?: () => void, pageUndo?: PageUndo): MenuItemConstructorOptions[] {
+export function appMenuTemplate(name = productName, sidebar?: { open: boolean | null; toggle(): void }, reopen?: () => void, os = 'darwin', hide?: () => void, pageUndo?: PageUndo): MenuItemConstructorOptions[] {
   if (os !== 'darwin') return pcMenuTemplate(sidebar, os, pageUndo)
   return [
     { label: name, submenu: [
@@ -29,7 +30,7 @@ export function appMenuTemplate(name = app.name, sidebar?: { open: boolean | nul
     ] },
     { label: t('File'), submenu: [
       // With no visible renderer, these app-local shortcuts only bring the retained window back.
-      ...(reopen ? ['N', 'J'].map(key => ({ id: `reopen-${key}`, label: t('Open Yogurt'), accelerator: `Command+${key}`, visible: false, acceleratorWorksWhenHidden: true, click: reopen })) : []),
+      ...(reopen ? ['N', 'J'].map(key => ({ id: `reopen-${key}`, label: t('Open {product}'), accelerator: `Command+${key}`, visible: false, acceleratorWorksWhenHidden: true, click: reopen })) : []),
       { role: 'close', label: t('Close Window') },
     ] },
     { label: t('Edit'), submenu: [
@@ -72,7 +73,7 @@ function pcMenuTemplate(sidebar: { open: boolean | null; toggle(): void } | unde
   return [
     { label: t('File'), submenu: [
       { role: 'close', label: t('Close Window'), accelerator: 'Ctrl+W' },
-      { id: 'quit', label: t('Quit {app}', { app: 'Yogurt' }), accelerator: 'Ctrl+Q', click: () => quitByUser() },
+      { id: 'quit', label: t('Quit {app}', { app: productName }), accelerator: 'Ctrl+Q', click: () => quitByUser() },
     ] },
     { label: t('Edit'), submenu: [
       ...undoItems(os, pageUndo),

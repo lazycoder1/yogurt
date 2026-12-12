@@ -1,4 +1,5 @@
 import { createShareGuard, hiddenWhenSharing, newWindow } from './windows'
+import { appId, listedName, productName, updateFeed } from '../shared/project'
 import { watchDisplayNotch } from './displayNotch'
 import type { DisplayNotch } from '../shared/widgetMorph'
 import { createPreCall, preCallIneligible } from './preCall'
@@ -28,7 +29,7 @@ import { x11Relaunch } from './display'
 import { isAppRoute } from '../shared/routes'
 import { resumesNote } from '../shared/agendaNote'
 import { relaunchOptions, stripAppImageEnv } from './relaunch'
-import { capabilities, micListHelper, platformOf, supportedKinds } from '../shared/platform'
+import { capabilities, micListHelper, platformOf, storeBuild, supportedKinds } from '../shared/platform'
 import { app, BrowserWindow, dialog, ipcMain, nativeTheme, net, powerMonitor, powerSaveBlocker, protocol, safeStorage, screen, session, shell } from 'electron'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
@@ -49,7 +50,7 @@ import { downloadDeps } from './downloader'
 import { proxyAwareFetch, proxySwitches } from './proxyFetch'
 import { wavOf } from './fakeCapture'
 import { askFakeNotifications, chatMeetings, fakeAccess, fakeScreen, fakeDownloadDeps, fakeHardware, fakeHelper, fakeNow, installFakeHooks, manyMeetings, messyMeeting, mediaCalls, waitForFakeAudioMetadata } from './fake'
-import { createPermissions, screenForFreeze } from './permissions'
+import { createPermissions, INPUT_MONITORING_URL, screenForFreeze } from './permissions'
 import { askMacScreen, macScreenStatus } from './screenPermission'
 import { hookPreferences, onboardingShowing } from './preferences'
 import { BOOT } from '../shared/onboarding'
@@ -119,7 +120,7 @@ import { granolaUsed } from './granola'
 import { hookGranola } from './granolaIpc'
 import { garbledPeople, meetingImporter } from './mcp/importMeeting'
 import type { McpApp } from './mcp/server'
-import { hookMcp } from './mcp'
+import { helperFolder, hookMcp } from './mcp'
 import { createQuietStart } from './quietStart'
 import { startArgs, startReason, type StartReason } from './startReason'
 import { quitCalledOff, quitting, recordingQuitGuard, started as startedAfterQuit } from './quitByUser'
@@ -139,9 +140,11 @@ import type { RecordingIndicator, NoteSaveResult, StartResult } from '../shared/
 // and Teardown's saved captures for the transcript (yogurt-capture://capture/<id>)
 protocol.registerSchemesAsPrivileged([{ scheme: AUDIO_SCHEME, privileges: { standard: true, secure: true, stream: true } }, { scheme: CAPTURE_SCHEME, privileges: { standard: true, secure: true } }])
 
-app.setName('Yogurt')
+// the system's name for the app stays (logs, crash reports and the paths it derives); people see productName
+app.setName(listedName)
+app.setAboutPanelOptions({ applicationName: productName })
 // Windows shows notifications only for an app with this id (the installer's shortcut carries the same one, electron-builder appId)
-if (process.platform === 'win32') app.setAppUserModelId('so.yogurt.app')
+if (process.platform === 'win32') app.setAppUserModelId(appId)
 app.setPath('userData', userDataDir())
 // before anything goes online: a company's own HTTPS certificate, installed in the system, is trusted too (#115)
 const systemCerts = trustSystemCertificates()
@@ -221,7 +224,7 @@ function createWindow() {
   const place = placeWindow(remember ? loadWindowState(stateFile) : null, screen.getAllDisplays().map((d) => d.workArea), { width: 1100, height: 760, minWidth: 720, minHeight: 520 })
   win = newWindow({
     x: place.x, y: place.y, width: place.width, height: place.height, minWidth: 720, minHeight: 520,
-    title: 'Yogurt',
+    title: productName,
     // Linux takes the dock and Alt+Tab icon from the window itself when no installed .desktop file claims it
     // (an AppImage, or pnpm dev); without one the desktop shows a generic gear
     ...(process.platform === 'linux' ? { icon: linuxWindowIcon() } : {}),
@@ -327,7 +330,7 @@ const speedFile = () => join(userDataDir(), 'speech-speed.json')
 
 /** What this computer can do (fake mode can pretend with YOGURT_FAKE_PLATFORM): Windows and Linux read their calendar from a calendar link */
 const platform = platformOf(process.platform, process.env)
-const caps = capabilities(platform)
+const caps = capabilities(platform, storeBuild())
 setCalendarSupported(caps.calendar)
 // the call apps yogurt-system names on this computer (fake mode's helper speaks in a Mac's ids)
 useCallApps(isFake() ? 'darwin' : process.platform)
@@ -335,7 +338,11 @@ useCallApps(isFake() ? 'darwin' : process.platform)
 const audioHelper = createHelperRunner(audioHelperPath)
 /** Windows: the recorder said the mic is blocked (Privacy & security), until a recording hears it again */
 let micBlocked = false
-onCaptureStart(() => { micBlocked = false })
+onCaptureStart(() => {
+  micBlocked = false
+  // the store build: a recording's first tap shows the call audio prompt, so it counts as asked (permissions.ts store)
+  if (caps.store && !isFake()) updateSettings(join(userDataDir(), 'settings.json'), { audioAsked: true })
+})
 onRecordingEvent((e) => { if (e.t === 'warn' && e.code === 'no-mic') micBlocked = true })
 
 /**
@@ -358,6 +365,11 @@ const permissions = createPermissions({
   askScreen: () => isFake() ? fakeScreen.ask() : askMacScreen(),
   screenAsked: () => !!loadSettings(join(userDataDir(), 'settings.json')).screenAsked,
   setScreenAsked: () => updateSettings(join(userDataDir(), 'settings.json'), { screenAsked: true }),
+  ...(caps.store && !isFake() ? { store: {
+    askAudio: () => audioHelper.run(['audio-auth']),
+    audioAsked: () => !!loadSettings(join(userDataDir(), 'settings.json')).audioAsked,
+    setAudioAsked: () => updateSettings(join(userDataDir(), 'settings.json'), { audioAsked: true }),
+  } } : {}),
 })
 
 /** Reuse the hidden main window, including its route, scroll, drafts and position. */
@@ -777,8 +789,8 @@ app.whenReady().then(() => {
   const started = startReason({ argv: process.argv, env: process.env, parent: parentName(), openedAtLogin: openedAtLogin() })
   console.info('APP', `started by=${started} args=${startArgs(process.argv)}`)
   // #147: the person quit Yogurt, so an AI app (an older yogurt-mcp) doesn't start it until they open it themselves
-  if (startedAfterQuit(userDataDir(), started)) { console.info('APP the person quit Yogurt: not starting for an AI app'); app.quit(); return }
-  app.on('will-quit', () => quitting(userDataDir()))
+  if (startedAfterQuit(helperFolder(userDataDir()), started)) { console.info('APP the person quit Yogurt: not starting for an AI app'); app.quit(); return }
+  app.on('will-quit', () => quitting(helperFolder(userDataDir())))
   quietStart = createQuietStart({ reason: started, quit: () => app.quit(), busy: () => busyNow() })
   // Local Electron launches need the same Dock icon as the packaged application.
   if (!app.isPackaged && process.platform === 'darwin') app.dock?.setIcon(join(__dirname, '../../build/icon.png'))
@@ -897,7 +909,14 @@ app.whenReady().then(() => {
     canPaste: async () => (await permissions.status()).accessibility === 'granted',
     allowPaste: () => permissions.openSettings('accessibility'),
     words: () => cleanJargon(loadSettings(settingsFile).jargon),
-    read: (samples, signal, words) => readDictation(samples, { signal, words }), warm: warmDictation })
+    read: (samples, signal, words) => readDictation(samples, { signal, words }), warm: warmDictation,
+    ...(caps.store ? { store: {
+      allowKeys: async () => {
+        try { await runHelper(['keys-auth']) } catch { /* the pane is still where it is turned on */ }
+        void shell.openExternal(INPUT_MONITORING_URL)
+      },
+      audioAsked: () => !!loadSettings(settingsFile).audioAsked,
+    } } : {}) })
   app.on('will-quit', () => dictation.stop())
   const micShortcut = hookMicShortcut(settingsFile)
   app.on('will-quit', () => micShortcut.stop())
@@ -1314,7 +1333,7 @@ app.whenReady().then(() => {
     beforeExport: () => { notes.retryDrafts(); return notes.pendingDraftId() } })
   // a copy of each meeting in the person's own folder, kept up to date; the database itself stays here
   hookAutoExport({ settingsFile, indexFile: join(userDataDir(), 'auto-export.json'), store, window: () => win, audio: recordingFiles,
-    credit: () => includesRecordingCredit(loadSettings(settingsFile)), busy: (id) => ['waiting', 'writing'].includes(notes.view(id).status) })
+    credit: () => includesRecordingCredit(loadSettings(settingsFile)), busy: (id) => ['waiting', 'writing'].includes(notes.view(id).status), sandboxed: caps.store })
   // AI apps change things only through the functions behind the app's own buttons
   const noteSaved = (id: string, r: ReturnType<typeof notes.replace>) => { if (r === 'saved') win?.webContents.send('meetings:changed'); return r }
   const meetingActions: McpApp = {
@@ -1474,8 +1493,8 @@ app.whenReady().then(() => {
       const flushed = await flushRenderer()
       const saved = notes.retryDrafts()
       if (!flushed || !saved) {
-        const options = { type: 'warning' as const, title: t("Yogurt couldn't finish saving"),
-          message: t("Yogurt couldn't finish saving"), detail: t('Return to your notes to try again. Quitting now may discard your latest changes.'),
+        const options = { type: 'warning' as const, title: t("{product} couldn't finish saving"),
+          message: t("{product} couldn't finish saving"), detail: t('Return to your notes to try again. Quitting now may discard your latest changes.'),
           buttons: [t('Return to notes'), t('Quit without saving')], defaultId: 0, cancelId: 0, noLink: true }
         const answer = win && !win.isDestroyed() ? await dialog.showMessageBox(win, options) : await dialog.showMessageBox(options)
         if (answer.response !== 1) {
@@ -1738,8 +1757,8 @@ app.whenReady().then(() => {
   startDetection(() => calendarLinks?.invalidate(), mics)
   void setup.start()
   // new versions from GitHub Releases, downloaded in the background and installed on quit
-  const updatesAvailable = updatesOn({ packaged: app.isPackaged, fake: isFake(), profile: !!process.env.YOGURT_USER_DATA, platform: process.platform, appImage: !!process.env.APPIMAGE,
-    feed: app.isPackaged && existsSync(join(process.resourcesPath, 'app-update.yml')),
+  const updatesAvailable = updatesOn({ packaged: app.isPackaged, fake: isFake(), profile: !!process.env.YOGURT_USER_DATA, platform: process.platform, appImage: !!process.env.APPIMAGE, store: caps.store,
+    feed: !!updateFeed && app.isPackaged && existsSync(join(process.resourcesPath, 'app-update.yml')),
     preview: app.isPackaged && isPreviewBuild((() => { try { return readFileSync(join(app.getAppPath(), 'package.json'), 'utf8') } catch { return '' } })()) })
   hookUpdates({ file: join(userDataDir(), 'settings.json'), available: updatesAvailable, recording: () => !!activeMeeting(), quiet: () => !!quietStart?.quiet(),
     // fake mode: a test pretends a version downloaded

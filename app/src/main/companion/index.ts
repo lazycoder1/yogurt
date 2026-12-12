@@ -2,6 +2,7 @@
 // every interface (a fixed port once picked, so the phone can try the last host:port) and advertises _yogurt._tcp
 // with TXT v=1, id, pairing=0|1 (no computer name: that goes sealed in pairing, then in hello). One phone at a time:
 // pairing another replaces it.
+import { productName } from '../../shared/project'
 import { createHash, randomUUID } from 'node:crypto'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -293,7 +294,7 @@ export async function createCompanion(d: CompanionDeps) {
       return
     }
     // no computer name in the open: anyone on the Wi-Fi sees the advert. The phone gets it sealed when pairing, then in hello
-    advertiser.publish({ name: `Yogurt ${saved.id.slice(0, 8)}`, port: saved.port!, txt: { v: '1', id: saved.id, pairing: pairing ? '1' : '0' } })
+    advertiser.publish({ name: `${productName} ${saved.id.slice(0, 8)}`, port: saved.port!, txt: { v: '1', id: saved.id, pairing: pairing ? '1' : '0' } })
   }
 
   await refresh()

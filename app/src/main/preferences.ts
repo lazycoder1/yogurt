@@ -4,7 +4,7 @@ import { BETA_FEATURES, betaOn, isBetaKey, type BetaKey } from '../shared/beta'
 import { meetingRemindersSetting, detectsMeetings, includesRecordingCredit, loadSettings, localeOf, recordingReminderOn, spokenSetting, stopsWhenCallEnds, updateSettings, visibilityOf, summaryLanguageSetting, transcriptionTimingSetting, summaryTimingSetting, tellsSpeakersApart } from './settings'
 import { systemLocale } from './locale'
 import { PERMISSION_KINDS, type PermissionKind, type Permissions } from './permissions'
-import { firstRunPlan, missing, nudge } from '../shared/onboarding'
+import { firstRunPlan, missing, nudge, welcomedPlan } from '../shared/onboarding'
 import type { OnboardingPlan } from '../shared/types'
 import { cleanJargon } from '../shared/jargon'
 import { isLocale, setLanguage } from '../shared/i18n'
@@ -50,13 +50,15 @@ export function hookPreferences(d: { file: string; permissions: Permissions; ask
   ipcMain.handle('onboarding:plan', () => (plan ??= (async () => {
     if (d.slowStartMs) await new Promise((r) => setTimeout(r, d.slowStartMs))
     const s = loadSettings(d.file)
-    if (!d.ask || s.welcomed) return { intro: false, steps: [] }
-    const p = await firstRunPlan({ granola: d.usedGranola && !s.granolaPromptHidden, ask: d.ask, welcomed: !!s.welcomed, introSeen: !!s.introSeen, status: await d.permissions.status(), kinds, ...(d.calendarLinked ? { calendarLink: { linked: d.calendarLinked() } } : {}) })
-    firstRunShowing = p.intro || p.steps.length > 0 || !!p.granola
+    if (!d.ask) return { intro: false, steps: [] }
+    if (s.welcomed) { const p = welcomedPlan(!!s.teardownSeen); firstRunShowing = !!p.teardown; return p }
+    const p = await firstRunPlan({ granola: d.usedGranola && !s.granolaPromptHidden, ask: d.ask, welcomed: !!s.welcomed, introSeen: !!s.introSeen, teardownSeen: !!s.teardownSeen, status: await d.permissions.status(), kinds, ...(d.calendarLinked ? { calendarLink: { linked: d.calendarLinked() } } : {}) })
+    firstRunShowing = p.intro || p.steps.length > 0 || !!p.granola || !!p.teardown
     if (!firstRunShowing && s.reminderOnboarding) await finishOnboarding()
     return p
   })()))
   ipcMain.handle('onboarding:intro-seen', () => { updateSettings(d.file, { introSeen: true }) })
+  ipcMain.handle('onboarding:teardown-seen', () => { updateSettings(d.file, { teardownSeen: true }) })
   async function finishOnboarding() {
     const before = loadSettings(d.file)
     let enroll = false

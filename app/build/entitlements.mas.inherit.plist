@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Teardown MAS build: every program Teardown starts itself (Electron's helpers, the notes engine's utility process,
+  yogurt-mac, yogurt-audio, whisper-server, parakeet-server, native .node/.dylib code). Exactly these two keys:
+  a child takes the parent's sandbox, and Apple rejects any other entitlement next to inherit.
+  NOT for yogurt-mcp: an AI app starts that one, not Teardown, and an inherit-only program started by anyone else
+  is killed at launch (entitlements.mas.mcp.plist).
+-->
+<plist version="1.0">
+<dict>
+  <key>com.apple.security.app-sandbox</key><true/>
+  <key>com.apple.security.inherit</key><true/>
+</dict>
+</plist>

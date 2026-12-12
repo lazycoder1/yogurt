@@ -4,7 +4,10 @@ import { expect, it } from 'vitest'
 const css = readFileSync(new URL('../src/renderer/src/styles.css', import.meta.url), 'utf8')
 
 it('keeps small floating labels legible even over the opposite background in each theme', () => {
-  const palettes = [...css.matchAll(/:root:not\(\.widget\)\s*\{([^}]+)\}/g)]
+  // the theme's two palettes: :root (light), then :root inside the first dark media query
+  const light = css.match(/^:root \{([^}]+)\}/m)!
+  const dark = css.match(/@media \(prefers-color-scheme: dark\) \{\s*:root \{([^}]+)\}/)!
+  const palettes = [light, dark]
   const tints = [...css.matchAll(/--floating-tint:\s*([\d.]+)%/g)].map(match => Number(match[1]) / 100)
   expect(palettes).toHaveLength(2)
   expect(tints).toHaveLength(2)

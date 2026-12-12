@@ -2,6 +2,7 @@ import { app } from 'electron'
 import { existsSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { StartReason } from './startReason'
+import { productName } from '../shared/project'
 
 /**
  * #147: the person quitting Yogurt (the menu bar's Quit, the app menu, Cmd+Q, Ctrl+Q) leaves this file in the profile,
@@ -11,7 +12,7 @@ import type { StartReason } from './startReason'
  */
 export const QUIT_MARKER = 'quit-by-user'
 /** what yogurt-mcp tells the AI app instead (both helpers have the same words) */
-export const CLOSED = 'Yogurt is closed. Open Yogurt to use your meetings.'
+export const CLOSED = `${productName} is closed. Open ${productName} to use your meetings.`
 
 let asked = false
 let quitFromMenu = () => app.quit()

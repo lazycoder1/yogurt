@@ -103,7 +103,7 @@ export function App() {
   // first run: the intro and the questions still to ask; nothing on later launches
   const [plan, setPlan] = useState<OnboardingPlan>()
   useEffect(() => { void window.yogurt.onboarding.plan().then(setPlan, () => setPlan({ intro: false, steps: [] })) }, [])
-  const firstRunDone = !!plan && !plan.intro && !plan.granola && plan.steps.length === 0
+  const firstRunDone = !!plan && !plan.intro && !plan.granola && !plan.teardown && plan.steps.length === 0
   const ready = setup?.phase === 'ready' && firstRunDone
   // the launch screen: up while Yogurt starts, and once it has shown, long enough to be seen
   // a later launch also waits for the models on disk to be checked
@@ -260,7 +260,7 @@ export function App() {
     : ready ? <Workspace agendaJump={agendaJump} makeRoomForAgenda={makeRoomForAgenda} calendarRevision={calendarRevision} route={route} meeting={meeting} folders={folders} go={go} back={settings || history.current.length ? back : undefined} forward={future.current.length ? forward : undefined} search={openSearch} shortcuts={openShortcuts} dismissDialogs={dismissDialogs}
         settingsSidebar={settings && <SettingsSidebar onFilter={setIndexSettings} focus={settingsFocus} go={go} back={back} />}
         collapsed={!settings && sidebarCollapsed} sidebarMotion={!settings && sidebarMotion} toggleSidebar={toggleSidebar}>{screen}</Workspace>
-    : <><TitleBar />{setup.phase === 'checking' && firstRunDone ? boot : <Onboarding state={setup} plan={plan} onDone={() => setPlan({ intro: false, steps: [] })} />}</>
+    : <><TitleBar />{setup.phase === 'checking' && firstRunDone ? boot : <Onboarding state={setup} plan={plan} onDone={(r) => { setPlan({ intro: false, steps: [] }); if (r) go(r) }} />}</>
   return <AskRecordingWait value={recordingWait}>
     {mac && <MacLaunch active={launching} />}
     <div data-testid="app-shell" inert={launching || undefined} className={starting ? 'app-shell flex h-full flex-col bg-bg' : `app-shell h-full text-ink ${ready ? 'bg-transparent' : 'bg-bg'}`}>

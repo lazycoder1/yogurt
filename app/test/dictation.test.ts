@@ -179,6 +179,17 @@ describe('a dictation', () => {
     expect(d.doneSound).toHaveBeenCalledOnce()
   })
 
+  it.each([true, false])('words copied instead of pasted say to press ⌘V only where asked (the store build): %s', async tell => {
+    const { d } = make({ read: async () => 'A sample', paste: async () => 'copied' })
+    const s = createDictation({ ...d, tellCopied: () => tell })
+    s.press(); s.audio(second())
+    await vi.advanceTimersByTimeAsync(HOLD_MS)
+    s.release()
+    await vi.advanceTimersByTimeAsync(0)
+    if (tell) { expect(views.at(-1)).toEqual({ state: 'error', problem: 'copied' }); expect(d.hide).not.toHaveBeenCalled() }
+    else expect(d.hide).toHaveBeenCalled()
+    expect(d.save).toHaveBeenCalledWith('A sample', expect.any(Number))
+  })
   it.each(['read error', 'clipboard'] as const)('reports %s after acknowledging release without another sound', async failure => {
     const { d, s } = make({
       read: async () => { if (failure === 'read error') throw Error('fixture'); return 'A sample' },

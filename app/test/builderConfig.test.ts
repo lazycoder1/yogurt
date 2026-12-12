@@ -1,3 +1,4 @@
+import { productName } from '../src/shared/project'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
@@ -16,9 +17,9 @@ it('uninstalling on Windows never deletes the profile: it holds every meeting', 
 })
 
 it('Windows and Linux builds have fixed file names, like the Mac one', () => {
-  expect(config).toContain('artifactName: Yogurt-mac-${arch}.${ext}')
-  expect(config).toContain('artifactName: Yogurt-windows-${arch}.${ext}')
-  expect(config).toContain('artifactName: Yogurt-linux-${arch}.${ext}')
+  expect(config).toContain(`artifactName: ${productName}-mac-\${arch}.\${ext}`)
+  expect(config).toContain(`artifactName: ${productName}-windows-\${arch}.\${ext}`)
+  expect(config).toContain(`artifactName: ${productName}-linux-\${arch}.\${ext}`)
 })
 
 it('ships the compact and titled Mac tray templates at both display scales', () => {

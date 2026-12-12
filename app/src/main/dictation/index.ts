@@ -25,7 +25,13 @@ export function hookDictation(d: { settingsFile: string; profile: string; englis
   /** a dictation started or ended */
   active?(on: boolean): void
   /** starts the speech model on a press (settles once it's loaded; undefined: it is) */
-  warm?(): Promise<void> | undefined }) {
+  warm?(): Promise<void> | undefined
+  /**
+   * the Mac App Store build: watching Fn and Escape needs Input Monitoring (listen-only taps), not Accessibility; asks
+   * for it and opens its pane. Pasting needs the "post events" permission (canPaste/allowPaste); until then words are
+   * copied and the pill says to press ⌘V. Muting other apps waits for call audio to have been asked for (audioAsked).
+   */
+  store?: { allowKeys(): Promise<void>; audioAsked(): boolean } }) {
   const available = dictationAvailable(process.platform)
   const history = createHistory(join(d.profile, 'dictations.json'))
   let win: BrowserWindow | undefined
@@ -162,7 +168,7 @@ export function hookDictation(d: { settingsFile: string; profile: string; englis
           // builds a device on the same speakers through Core Audio: alongside the start sound, it held the beep back
           // behind the pill (12-10).
           unmute?.()
-          unmute = conf().muteOthers && !isFake() ? muteOtherAudio() : undefined
+          unmute = conf().muteOthers && !isFake() ? muteOtherAudio(d.store?.audioAsked()) : undefined
           if (!cueing) return
           cueing = false
           if (latest) send('dictation:view', latest)
@@ -196,6 +202,7 @@ export function hookDictation(d: { settingsFile: string; profile: string; englis
       send('dictation:view', onCue(view))
     },
     save(text, ms) { history.add(text, ms); toSettingsWindows('dictation:history-changed') },
+    tellCopied: () => !!d.store && conf().pasteAutomatically,
   })
 
   function cancelFnPress() {
@@ -280,6 +287,13 @@ export function hookDictation(d: { settingsFile: string; profile: string; englis
     return fnSystemAction()
   })
   ipcMain.handle('dictation:settings', () => settings())
+  // the store build's Fn and Escape: Input Monitoring's prompt (once) and its pane, then Fn is watched again
+  ipcMain.handle('dictation:allow-keys', async () => {
+    if (!d.store || isFake()) return settings()
+    await d.store.allowKeys()
+    apply(true)
+    return settings()
+  })
   ipcMain.handle('dictation:set', (_e, patch: unknown) => {
     const p = (patch ?? {}) as { on?: unknown; shortcut?: unknown; playSounds?: unknown; pasteAutomatically?: unknown; restoreClipboard?: unknown; muteOthers?: unknown }
     if (typeof p.shortcut === 'string' && shortcutConflict(p.shortcut)) {

@@ -2,6 +2,12 @@ import { _electron as electron, expect, test } from '@playwright/test'
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+/** a theme token as the page computes it (color-mix() tokens come back as color(srgb …), not rgb()) */
+const token = (page: import('@playwright/test').Page, name: string) => page.evaluate((name) => {
+  const probe = document.createElement('div'); probe.style.background = `var(${name})`; (document.querySelector('.workspace') ?? document.body).appendChild(probe)
+  const value = getComputedStyle(probe).backgroundColor; probe.remove(); return value
+}, name)
+
 
 // CI only: this Mac's local E2E guard remains in force.
 test('Ask shares meeting history and drafts, and Command-J starts the right context', async () => {
@@ -221,14 +227,14 @@ test('Ask anchors context growth and retains picker results between searches', a
     for (const colorScheme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme })
       const dark = colorScheme === 'dark'
-      const ink = dark ? 'rgb(231, 230, 235)' : 'rgb(41, 41, 44)'
-      const muted = dark ? 'rgb(167, 164, 173)' : 'rgb(96, 96, 102)'
+      const ink = dark ? 'rgb(249, 243, 231)' : 'rgb(33, 30, 25)'
+      const muted = dark ? 'rgb(198, 186, 170)' : 'rgb(102, 96, 88)'
       await input.hover()
-      await expect(group).toHaveCSS('background-color', dark ? 'rgb(59, 59, 62)' : 'rgb(228, 228, 231)')
+      await expect(group).toHaveCSS('background-color', await token(page, '--control-hover'))
       await expect(scope).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
       await expect(clear).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
       await expect(scope).toHaveCSS('color', ink)
-      await expect(scope.locator('[data-icon="FileText"]')).toHaveCSS('color', dark ? 'rgb(183, 128, 255)' : 'rgb(111, 0, 255)')
+      await expect(scope.locator('[data-icon="FileText"]')).toHaveCSS('color', dark ? 'rgb(251, 181, 121)' : 'rgb(148, 72, 15)')
       await expect(scope.locator('[data-icon="ChevronDown"]')).toHaveCSS('color', muted)
       await expect(clear).toHaveCSS('color', muted)
       await clear.hover()

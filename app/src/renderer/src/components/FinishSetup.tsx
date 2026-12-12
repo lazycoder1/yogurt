@@ -60,11 +60,11 @@ export function FinishSetup({ onOpenChange }: { onOpenChange?: (open: boolean) =
           restoring = true
           ++readRevision.current
           try { await window.yogurt.onboarding.restoreNudge(); ++readRevision.current; reload(); toasts.close(id) }
-          catch { toasts.update(id, { title: t("Yogurt couldn't make that change. Try again."), timeout: 0 }) }
+          catch { toasts.update(id, { title: t("{product} couldn't make that change. Try again."), timeout: 0 }) }
           finally { restoring = false }
         } },
       })
-    } catch { toasts.add({ title: t("Yogurt couldn't make that change. Try again.") }) }
+    } catch { toasts.add({ title: t("{product} couldn't make that change. Try again.") }) }
     finally { hiding.current = false }
   }
   useEffect(() => {

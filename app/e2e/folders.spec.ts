@@ -5,6 +5,12 @@ import { _electron as electron, expect, test, type ElectronApplication, type Pag
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+/** a theme token as the page computes it (color-mix() tokens come back as color(srgb …), not rgb()) */
+const token = (page: import('@playwright/test').Page, name: string) => page.evaluate((name) => {
+  const probe = document.createElement('div'); probe.style.background = `var(${name})`; (document.querySelector('.workspace') ?? document.body).appendChild(probe)
+  const value = getComputedStyle(probe).backgroundColor; probe.remove(); return value
+}, name)
+
 
 const main = join(import.meta.dirname, '../out/main/index.js')
 
@@ -118,7 +124,7 @@ for (const theme of ['light', 'dark'] as const) test(`add existing meetings from
     await empty.press('Enter')
     const inactive = dialog.getByRole('button', { name: 'Add meetings', exact: true })
     await expect(inactive).toBeDisabled()
-    await expect(inactive).toHaveCSS('background-color', theme === 'dark' ? 'rgb(51, 51, 53)' : 'rgb(236, 236, 238)')
+    await expect(inactive).toHaveCSS('background-color', await token(page, '--control'))
     await expect(search).toBeFocused()
     await search.press(mod + '+j')
     await search.press(mod + '+n')
@@ -127,7 +133,7 @@ for (const theme of ['light', 'dark'] as const) test(`add existing meetings from
     await expect(title).toBeVisible()
     const titleRow = dialog.locator('label').filter({ hasText: longTitle })
     await title.hover()
-    await expect(titleRow).toHaveCSS('background-color', theme === 'dark' ? 'rgb(59, 59, 62)' : 'rgb(228, 228, 231)')
+    await expect(titleRow).toHaveCSS('background-color', await token(page, '--control-hover'))
     await title.click()
     await expect(titleRow.getByRole('checkbox')).toBeChecked()
     await title.click()
@@ -149,7 +155,7 @@ for (const theme of ['light', 'dark'] as const) test(`add existing meetings from
     await page.keyboard.press('Tab')
     const confirm = dialog.getByRole('button', { name: 'Add 2 meetings to folder' })
     await expect(confirm).toBeFocused()
-    await expect(confirm).toHaveCSS('background-color', 'rgb(111, 0, 255)')
+    await expect(confirm).toHaveCSS('background-color', theme === 'dark' ? 'rgb(240, 155, 82)' : 'rgb(240, 145, 58)')
     await confirm.press('Enter')
     await expect(dialog).toHaveCount(0)
     await expect(header).toBeFocused()
@@ -541,9 +547,9 @@ test('24 folder icons and eight colors persist, label filed meetings without rep
       await expect(orange.locator('span')).toHaveCSS('background-color', ink)
       await expect(picked.locator('svg')).toHaveCSS('stroke', ink)
       await expect(picked).toHaveCSS('border-color', ink)
-      await expect.poll(() => picked.evaluate(backgroundPixel)).toEqual(colorScheme === 'dark' ? [73, 61, 55, 255] : [244, 229, 219, 255])
+      await expect.poll(() => picked.evaluate(backgroundPixel)).toEqual(colorScheme === 'dark' ? [79, 65, 53, 255] : [244, 229, 219, 255])
       await picked.hover()
-      await expect(picked).toHaveCSS('background-color', colorScheme === 'dark' ? 'rgb(59, 59, 62)' : 'rgb(228, 228, 231)')
+      await expect(picked).toHaveCSS('background-color', await token(page, '--control-hover'))
       await orange.hover()
     }
     await page.getByTestId('folder-color-violet').click()

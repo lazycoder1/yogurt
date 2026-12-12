@@ -38,7 +38,7 @@ test('picking a language in Settings changes everything at once, menus too, and 
   try {
     await openFromCorner(page, 'settings-open')
     await expect(page.getByTestId('settings-heading')).toHaveText('Settings')
-    expect(await tray(app)).toContain('Open Yogurt')
+    expect(await tray(app)).toContain('Open Teardown')
     expect(await menuBar(app)).toContain('Edit')
 
     const picker = page.getByTestId('settings-app-language')
@@ -49,7 +49,7 @@ test('picking a language in Settings changes everything at once, menus too, and 
     await page.getByRole('navigation', { name: 'Einstellungen' }).getByRole('button', { name: 'Zurück zur App', exact: true }).click()
     await expect(page.getByRole('navigation', { name: 'Arbeitsbereich' })).toBeVisible()
     await openFromCorner(page, 'settings-open')
-    await expect.poll(() => tray(app)).toContain('Yogurt öffnen')
+    await expect.poll(() => tray(app)).toContain('Teardown öffnen')
     await expect.poll(() => menuBar(app)).toContain('Bearbeiten')
 
     // Arabic reads right to left: the sidebar moves to the right, text starts on the right
@@ -72,7 +72,7 @@ test('picking a language in Settings changes everything at once, menus too, and 
     await page.getByTestId('settings-app-language').selectOption('')
     await expect(page.getByTestId('settings-heading')).toHaveText('Settings')
     await expect(page.locator('html')).toHaveAttribute('dir', 'ltr')
-    await expect.poll(() => tray(app)).toContain('Open Yogurt')
+    await expect.poll(() => tray(app)).toContain('Open Teardown')
   } finally { await app.close() }
 })
 

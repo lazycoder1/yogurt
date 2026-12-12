@@ -21,6 +21,8 @@ export type Settings = { theme?: 'light' | 'dark'; language?: string; /** what t
   granolaResumeAt?: number
   /** the intro screens were read or skipped (kept apart, so a restart halfway through goes on with the permissions) */
   introSeen?: boolean
+  /** Teardown's how-it-works screen was shown (first run, or once after an update for people already set up) */
+  teardownSeen?: boolean
   /** The optional bigger notes model stays off until explicitly downloaded again. */
   notesUpgradeSkipped?: boolean
   /** no screen sets this: "whisper" turns Parakeet off and transcribes as before it existed (also YOGURT_ASR=whisper) */
@@ -55,6 +57,11 @@ export type Settings = { theme?: 'light' | 'dark'; language?: string; /** what t
   axAsked?: boolean
   /** Screen Recording (Teardown's freeze) was asked for once; the Mac only ever says yes or no, so this tells "not asked" from "off" */
   screenAsked?: boolean
+  /**
+   * the Mac App Store build: call audio (System Audio Recording) was asked for once. Without private TCC the app can't
+   * read the answer, so this tells "not asked" from "asked: check System Settings"
+   */
+  audioAsked?: boolean
   /** AI apps on this Mac (Claude, Cursor, …) may read meetings through MCP; off unless the person turned it on */
   aiApps?: boolean
   /** those AI apps may also change meetings, notes and a few settings (never delete for good); off unless turned on */
@@ -99,6 +106,8 @@ export type Settings = { theme?: 'light' | 'dark'; language?: string; /** what t
   /** a copy of each meeting goes to autoExportFolder as Markdown (autoExport.ts); off unless turned on */
   autoExport?: boolean
   autoExportFolder?: string
+  /** the Mac App Store build: a security-scoped bookmark for autoExportFolder (the sandbox forgets a picked folder on quit) */
+  autoExportBookmark?: string
   /** the folder whose "Save earlier meetings" was answered: asked again only for a new folder */
   autoExportAsked?: string
   /** each meeting's recording goes to the folder too, next to its Markdown; off unless turned on */

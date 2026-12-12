@@ -1,3 +1,4 @@
+import { productName } from '../shared/project'
 import { execFile, type ChildProcess } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
@@ -37,7 +38,7 @@ export function createHelperRunner(path: () => string) {
     const child = execFile(path(), args, { timeout: 150_000, maxBuffer: 16 * 1024 * 1024, windowsHide: true }, (err, stdout, stderr) => {
       running.delete(child)
       if (err) return reject(new Error(stderr.trim() || err.message))
-      try { resolve(JSON.parse(stdout)) } catch { reject(new Error('The Mac helper gave an answer Yogurt could not read.')) }
+      try { resolve(JSON.parse(stdout)) } catch { reject(new Error(`The Mac helper gave an answer ${productName} could not read.`)) }
     })
     running.add(child)
   })

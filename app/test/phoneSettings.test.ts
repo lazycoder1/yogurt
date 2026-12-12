@@ -1,3 +1,4 @@
+import { listedName } from '../src/shared/project'
 import { createElement, useState } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -48,19 +49,19 @@ it('closed pairing and failures say why, and offer to start again', async () => 
   for (const [s, text] of [
     [{ ...idle, pairingClosed: 'tooMany' }, 'Too many wrong codes. Start pairing again.'],
     [{ ...idle, pairingClosed: 'expired' }, 'The code ran out. Start pairing again.'],
-    [{ ...idle, error: 'listen' }, "Yogurt couldn't start pairing. Try again."],
+    [{ ...idle, error: 'listen' }, "Teardown couldn't start pairing. Try again."],
   ] as const) {
     const html = await render(s as CompanionStatus)
     expect(html).toContain(text)
     expect(html).toContain('data-testid="phone-pair"')
   }
   // a start that failed without a reason from the companion
-  expect(await render(idle, true)).toContain("Yogurt couldn't start pairing. Try again.")
+  expect(await render(idle, true)).toContain("Teardown couldn't start pairing. Try again.")
 })
 
 it('a keychain that will not open says so and offers no pairing', async () => {
   const html = await render({ ...idle, error: 'keychain' })
-  expect(html).toContain("Yogurt couldn't reach this computer's secure storage, so it can't pair right now.")
+  expect(html).toContain("Teardown couldn't reach this computer's secure storage, so it can't pair right now.")
   expect(html).not.toContain('data-testid="phone-pair"')
 })
 
@@ -83,10 +84,10 @@ it('paired: the phone, Connected or when it was last seen, and Unpair with an in
   expect(await render({ ...idle, paired: { name: 'Test iPhone', lastSeen: NOW }, error: 'listen' })).toContain('data-testid="phone-notice"')
 })
 
-const MAC_NETWORK = 'Yogurt needs Local Network access'
-const NETWORK_HELP = 'Allow Yogurt in Local Network settings. If it isn’t listed, restart Yogurt.'
+const MAC_NETWORK = 'Teardown needs Local Network access'
+const NETWORK_HELP = `Allow ${listedName} in Local Network settings. If it isn’t listed, restart ${listedName}.`
 const NETWORK_BUTTON = 'Open Privacy & Security settings'
-const PC_NETWORK = "Your iPhone can't see this computer. Allow Yogurt through your firewall on private networks."
+const PC_NETWORK = `Your iPhone can't see this computer. Allow ${listedName} through your firewall on private networks.`
 
 it('an advert the network refused says how to let the iPhone see this computer, while pairing and once paired', async () => {
   vi.stubGlobal('window', { yogurt: { phone: true, platform: 'darwin' } })
@@ -134,7 +135,7 @@ it('shows nothing when the companion is not running', async () => {
 it('translates the Phone section in every interface language', () => {
   for (const { id } of LOCALES) {
     setLanguage(id)
-    for (const key of ['Already have Yogurt on your iPhone?', 'Pair a phone', 'Open Yogurt on your iPhone and type this code', WIFI, 'Unpair your iPhone? It keeps its copy until you pair again.', MAC_NETWORK, NETWORK_HELP, NETWORK_BUTTON, PC_NETWORK]) {
+    for (const key of ['Already have Yogurt on your iPhone?', 'Pair a phone', 'Open Yogurt on your iPhone and type this code', WIFI, 'Unpair your iPhone? It keeps its copy until you pair again.', '{product} needs Local Network access', NETWORK_HELP.replaceAll(listedName, '{listed}'), NETWORK_BUTTON, PC_NETWORK.replace(listedName, '{listed}')]) {
       expect(t(key).trim()).not.toBe('')
       if (id !== 'en') expect(t(key)).not.toBe(key)
     }

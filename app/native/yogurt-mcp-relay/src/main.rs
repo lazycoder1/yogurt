@@ -13,12 +13,14 @@ use std::sync::Arc;
 use std::thread;
 use std::time::Duration;
 
-const NOT_RUNNING: &str = "Yogurt isn't running, and it couldn't be opened. Open Yogurt, then try again.";
-const CLOSED: &str = "Yogurt is closed. Open Yogurt to use your meetings.";
+const NOT_RUNNING: &str = "Teardown isn't running, and it couldn't be opened. Open Teardown, then try again.";
+const CLOSED: &str = "Teardown is closed. Open Teardown to use your meetings.";
+/// the brand (src/shared/project.ts): the installed program on Windows, from productName; test/brand.test.ts checks it
+const APP_EXE: &str = "Teardown.exe";
 /// Yogurt leaves this in the profile when the person quits it, and removes it when they open it again
 const QUIT_MARKER: &str = "quit-by-user";
 #[cfg_attr(windows, allow(dead_code))]
-const TOO_LONG: &str = "Yogurt's folder path is too long for its connection.";
+const TOO_LONG: &str = "Teardown's folder path is too long for its connection.";
 #[cfg_attr(unix, allow(dead_code))]
 const PIPE_PREFIX: &str = r"\\.\pipe\yogurt-mcp-";
 #[cfg_attr(windows, allow(dead_code))]
@@ -68,7 +70,7 @@ fn launch_target(windows: bool, recorded: Option<String>, exe: Option<PathBuf>) 
     let bin = exe.parent()?;
     let resources = bin.parent()?;
     let named = |p: &Path, n: &str| p.file_name().is_some_and(|f| f.eq_ignore_ascii_case(n));
-    (named(bin, "bin") && named(resources, "resources")).then(|| resources.parent().map(|app| app.join("Yogurt.exe")))?
+    (named(bin, "bin") && named(resources, "resources")).then(|| resources.parent().map(|app| app.join(APP_EXE)))?
 }
 
 #[cfg_attr(windows, allow(dead_code))]
@@ -383,7 +385,7 @@ mod tests {
     #[test]
     fn windows_falls_back_to_the_install_folder() {
         let exe = PathBuf::from(r"C:\Users\sam\AppData\Local\Programs\Yogurt\resources\bin\yogurt-mcp.exe");
-        assert_eq!(launch_target(true, None, Some(exe)), Some(PathBuf::from(r"C:\Users\sam\AppData\Local\Programs\Yogurt\Yogurt.exe")));
+        assert_eq!(launch_target(true, None, Some(exe)), Some(PathBuf::from(r"C:\Users\sam\AppData\Local\Programs\Yogurt\Teardown.exe")));
         assert_eq!(launch_target(true, None, Some(PathBuf::from(r"C:\tools\yogurt-mcp.exe"))), None);
     }
 
@@ -404,7 +406,7 @@ mod tests {
         assert_eq!(may_start(&dir, true), Ok(false));
         std::fs::write(dir.join(QUIT_MARKER), "").unwrap();
         assert_eq!(may_start(&dir, false), Err(CLOSED));
-        assert_eq!(CLOSED, "Yogurt is closed. Open Yogurt to use your meetings.");
+        assert_eq!(CLOSED, "Teardown is closed. Open Teardown to use your meetings.");
         assert_eq!(may_start(&dir, true), Ok(false));
         std::fs::remove_dir_all(&dir).unwrap();
     }
