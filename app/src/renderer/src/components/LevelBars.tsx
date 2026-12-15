@@ -3,13 +3,15 @@ import { FALL, REST_OPACITY, RISE, SPEECH_PACKET_TIMEOUT, WAVE_PERIOD, silentSpe
 
 const WIDTH = 15, STROKE = 1.75, STUB = 3, REST = 4
 const STILL = [.35, .525, .7, .525, .35]
-type Props = { height: number; className?: string; testId: string; paused?: boolean; stillBars?: boolean; restOpacity?: number; source?: 'widget' | 'dictation' }
+type Props = { height: number; className?: string; testId: string; paused?: boolean; stillBars?: boolean; restOpacity?: number; source?: 'widget' | 'dictation'
+  /** across (default): upright bars side by side. down: level lines stacked top to bottom, growing in width from the centre, for a vertical surface. */
+  axis?: 'across' | 'down' }
 
 // Scale the centreline. Its non-scaling stroke retains the same round caps at every height.
 // Blend only the extra resting height, preserving the speaking wave and fixed markers.
-const scale = (value: number, height: number, rest = 1) => `scaleY(${(STUB + value * (height - STUB) + (REST - STUB) * rest - STROKE) / (height - STROKE)})`
+const scale = (value: number, height: number, rest = 1, axis: 'across' | 'down' = 'across') => `${axis === 'down' ? 'scaleX' : 'scaleY'}(${(STUB + value * (height - STUB) + (REST - STUB) * rest - STROKE) / (height - STROKE)})`
 
-export function LevelBars({ height, className = '', testId, paused = false, stillBars = false, restOpacity = REST_OPACITY, source = 'widget' }: Props) {
+export function LevelBars({ height, className = '', testId, paused = false, stillBars = false, restOpacity = REST_OPACITY, source = 'widget', axis = 'across' }: Props) {
   const ref = useRef<SVGSVGElement>(null)
   const recent = useRef(silentSpeech)
   useEffect(() => {
@@ -41,7 +43,7 @@ export function LevelBars({ height, className = '', testId, paused = false, stil
       const plan = planAt(0)
       bars.forEach((bar, i) => {
         const value = marker ? STILL[i] : plan.heights[i]
-        bar.style.transform = scale(value, height, marker ? 0 : 1 - plan.energy)
+        bar.style.transform = scale(value, height, marker ? 0 : 1 - plan.energy, axis)
         bar.style.opacity = String(marker ? .835 : plan.alpha[i])
       })
       svg.dataset.level = drive.toFixed(2)
@@ -55,7 +57,7 @@ export function LevelBars({ height, className = '', testId, paused = false, stil
         const count = Math.max(1, Math.ceil(length / (1000 / 60)))
         const samples = Array.from({ length: count + 1 }, (_, i) => planAt(at + length * i / count))
         for (const [i, bar] of bars.entries()) {
-          const frames = samples.map(sample => ({ transform: scale(sample.heights[i], height, 1 - sample.energy), opacity: sample.alpha[i] }))
+          const frames = samples.map(sample => ({ transform: scale(sample.heights[i], height, 1 - sample.energy, axis), opacity: sample.alpha[i] }))
           const animation = bar.animate(frames, { duration: length, delay: at, iterations: repeat ? Infinity : 1, fill: 'forwards' })
           animation.startTime = timelineStart
           animations.push(animation)
@@ -85,14 +87,17 @@ export function LevelBars({ height, className = '', testId, paused = false, stil
     document.addEventListener('visibilitychange', sync)
     sync()
     return () => { off(); clearTimeout(deadline); cancel(); media.removeEventListener('change', sync); document.removeEventListener('visibilitychange', sync) }
-  }, [height, paused, stillBars, restOpacity, source])
+  }, [height, paused, stillBars, restOpacity, source, axis])
 
-  return <svg ref={ref} data-testid={testId} data-still-bars={stillBars || undefined} aria-hidden="true" width={WIDTH} height={height} viewBox={`0 0 ${WIDTH} ${height}`} className={`recording-wave ${className}`}>
+  // down: the bars' length runs across the surface (its width), the five of them stacked down it
+  const down = axis === 'down', w = down ? height : WIDTH, h = down ? WIDTH : height
+  return <svg ref={ref} data-testid={testId} data-axis={axis} data-still-bars={stillBars || undefined} aria-hidden="true" width={w} height={h} viewBox={`0 0 ${w} ${h}`} className={`recording-wave ${className}`}>
     <g stroke="currentColor" strokeWidth={STROKE} strokeLinecap="round">
       {Array.from({ length: 5 }, (_, i) => {
-        const x = STROKE / 2 + i * (WIDTH - STROKE) / 4
-        return <line key={i} x1={x} x2={x} y1={STROKE / 2} y2={height - STROKE / 2}
-          vectorEffect="non-scaling-stroke" style={{ transform: scale(0, height), opacity: restOpacity, '--still-scale': scale(STILL[i], height, 0) } as CSSProperties} />
+        const at = STROKE / 2 + i * (WIDTH - STROKE) / 4, end = height - STROKE / 2
+        const ends = down ? { x1: STROKE / 2, x2: end, y1: at, y2: at } : { x1: at, x2: at, y1: STROKE / 2, y2: end }
+        return <line key={i} {...ends}
+          vectorEffect="non-scaling-stroke" style={{ transform: scale(0, height, 1, axis), opacity: restOpacity, '--still-scale': scale(STILL[i], height, 0, axis) } as CSSProperties} />
       })}
     </g>
   </svg>

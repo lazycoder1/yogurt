@@ -1,4 +1,5 @@
 import type { Helper } from './calendar'
+import { storeAudioAccess } from './storeCallAudio'
 
 /**
  * What Yogurt may use. unknown: not asked yet. restricted: the Mac is managed by an organisation, which decides.
@@ -78,15 +79,16 @@ export function createPermissions(d: { helper: Helper; notifications(): Access |
   screenAsked?: () => boolean; setScreenAsked?: () => void
   /**
    * the Mac App Store build: no private TCC, so call audio is asked for by starting a tap (yogurt-audio audio-auth) and
-   * its answer can't be read: asked once, it says asked ("Check in Settings"), never granted or denied
+   * its answer can't be read: asked once, it says asked ("Check in Settings"); granted once a recording's call side
+   * carried sound (audioHeard); never denied, since a turned-down tap only hears silence (storeCallAudio.ts)
    */
-  store?: { askAudio(): Promise<unknown>; audioAsked(): boolean; setAudioAsked(): void } }) {
+  store?: { askAudio(): Promise<unknown>; audioAsked(): boolean; setAudioAsked(): void; audioHeard?(): boolean } }) {
   if (d.platform && d.platform !== 'darwin') return offMac(d.platform, d.open, d.micBlocked)
   const status = async (): Promise<PermissionStatus> => {
     let raw: unknown = null
     try { raw = await d.helper(['permissions']) } catch { /* no helper: nothing known */ }
     const parsed = parseStatus(raw, { axAsked: d.axAsked?.() })
-    if (d.store) parsed.systemAudio = d.store.audioAsked() ? 'asked' : 'unknown'
+    if (d.store) parsed.systemAudio = storeAudioAccess({ asked: d.store.audioAsked(), heard: !!d.store.audioHeard?.() })
     return { ...parsed, notifications: await d.notifications(), screen: readScreen() }
   }
   const readScreen = (): Access => { try { return screenAccess(d.screen?.(), !!d.screenAsked?.()) } catch { return 'unknown' } }
@@ -102,7 +104,7 @@ export function createPermissions(d: { helper: Helper; notifications(): Access |
       if (kind === 'systemAudio' && d.store) {
         d.store.setAudioAsked()
         try { await d.store.askAudio() } catch { /* System Settings still lists it */ }
-        return 'asked'
+        return storeAudioAccess({ asked: true, heard: !!d.store.audioHeard?.() })
       }
       try { await d.helper([ASK[kind]]) } catch { return 'unknown' }
       if (kind === 'accessibility') d.setAxAsked?.()

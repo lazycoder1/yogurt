@@ -62,6 +62,8 @@ export type Settings = { theme?: 'light' | 'dark'; language?: string; /** what t
    * read the answer, so this tells "not asked" from "asked: check System Settings"
    */
   audioAsked?: boolean
+  /** the store build: a recording's call side once carried sound, so System Audio Recording is allowed (storeCallAudio.ts) */
+  audioHeard?: boolean
   /** AI apps on this Mac (Claude, Cursor, …) may read meetings through MCP; off unless the person turned it on */
   aiApps?: boolean
   /** those AI apps may also change meetings, notes and a few settings (never delete for good); off unless turned on */

@@ -51,6 +51,7 @@ import { proxyAwareFetch, proxySwitches } from './proxyFetch'
 import { wavOf } from './fakeCapture'
 import { askFakeNotifications, chatMeetings, fakeAccess, fakeScreen, fakeDownloadDeps, fakeHardware, fakeHelper, fakeNow, installFakeHooks, manyMeetings, messyMeeting, mediaCalls, waitForFakeAudioMetadata } from './fake'
 import { createPermissions, INPUT_MONITORING_URL, screenForFreeze } from './permissions'
+import { canRecordWith, warnsMissing, watchCallAudio } from './storeCallAudio'
 import { askMacScreen, macScreenStatus } from './screenPermission'
 import { hookPreferences, onboardingShowing } from './preferences'
 import { BOOT } from '../shared/onboarding'
@@ -338,10 +339,18 @@ useCallApps(isFake() ? 'darwin' : process.platform)
 const audioHelper = createHelperRunner(audioHelperPath)
 /** Windows: the recorder said the mic is blocked (Privacy & security), until a recording hears it again */
 let micBlocked = false
-onCaptureStart(() => {
+onCaptureStart((c) => {
   micBlocked = false
-  // the store build: a recording's first tap shows the call audio prompt, so it counts as asked (permissions.ts store)
-  if (caps.store && !isFake()) updateSettings(join(userDataDir(), 'settings.json'), { audioAsked: true })
+  // the store build: a recording's first tap shows the call audio prompt, so it counts as asked (permissions.ts store);
+  // sound on the call side proves it is allowed (storeCallAudio.ts)
+  if (caps.store && !isFake()) {
+    const file = join(userDataDir(), 'settings.json')
+    updateSettings(file, { audioAsked: true })
+    if (!loadSettings(file).audioHeard) watchCallAudio(c, () => {
+      console.info('call audio: the tap carried sound, System Audio Recording is allowed')
+      updateSettings(file, { audioHeard: true })
+    })
+  }
 })
 onRecordingEvent((e) => { if (e.t === 'warn' && e.code === 'no-mic') micBlocked = true })
 
@@ -369,6 +378,7 @@ const permissions = createPermissions({
     askAudio: () => audioHelper.run(['audio-auth']),
     audioAsked: () => !!loadSettings(join(userDataDir(), 'settings.json')).audioAsked,
     setAudioAsked: () => updateSettings(join(userDataDir(), 'settings.json'), { audioAsked: true }),
+    audioHeard: () => !!loadSettings(join(userDataDir(), 'settings.json')).audioHeard,
   } } : {}),
 })
 
@@ -549,8 +559,7 @@ function startDetection(refreshCalendarLinks: () => void, mics: ReturnType<typeo
     join: async url => { if (!isFake() && /^https:\/\//.test(url)) await shell.openExternal(url) },
     earlyStart: async () => caps.callNames && (await permissions.status()).accessibility === 'granted',
     canRecord: async () => {
-      const status = await permissions.status()
-      return status.mic === 'granted' && status.systemAudio === 'granted'
+      return canRecordWith(await permissions.status(), caps.store)
     },
     start: (id, app) => {
       if (activeMeeting()) return false
@@ -618,7 +627,8 @@ function startDetection(refreshCalendarLinks: () => void, mics: ReturnType<typeo
     for (const [kind, code] of [['mic', 'no-mic'], ['systemAudio', 'no-system-audio']] as const) {
       let access = (await permissions.status())[kind]
       if (access === 'unknown') access = await permissions.request(kind)
-      if (access !== 'granted' && activeMeeting()?.id === m.id) tell({ t: 'warn', code })
+      // the store build can't read call audio's answer: it says so only when the tap fails (the recorder's own warning)
+      if (warnsMissing(kind, access, caps.store) && activeMeeting()?.id === m.id) tell({ t: 'warn', code })
     }
   })().catch((e) => console.warn("couldn't check what recording needs", e)))
   updateWidgetVisibility = widget.visibilityChanged

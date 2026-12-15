@@ -161,14 +161,8 @@ html.dictation #root { display:grid;grid-template-columns:minmax(0,1fr);place-it
 .widget-pill:focus-visible { outline: 2px solid var(--pill-accent); outline-offset: -3px; }
 .widget-retry { color:#FFB0BD; }
 /* The mounted preview overflows the pill; focus/scrollIntoView must not scroll its shell. */
-.widget-morph { --row-center:20px;position:absolute;visibility:hidden;overflow:clip;isolation:isolate;user-select:none;color:var(--pill-ink);cursor:default;border-radius:10px; }
-.widget-morph[data-open=true] { cursor:grab; }
-.widget-morph[data-open=true]:not([data-mic-only]) { --row-center:26px;border-radius:16px; }
 .widget-details { position:absolute;left:0;right:0;top:0;z-index:2; }
 .widget-details>* { position:absolute;left:0;top:0;margin:0; }
-.widget-morph .widget-details>* { top:var(--row-center);transform:translateY(-50%); }
-.widget-morph .widget-readout { left:12px;right:13.5px;padding-left:0; }
-.widget-morph[data-open=true] .widget-readout { right:46px;padding-left:4px; }
 .widget-readout { display:flex;align-items:center;direction:ltr; }
 .widget-readout>* { flex:none; }
 .widget-brand { margin-right:auto; }
@@ -190,77 +184,44 @@ html.dictation #root { display:grid;grid-template-columns:minmax(0,1fr);place-it
 .widget-mic[aria-pressed=true] { color:#FF797C;background:#FF5E661A; }
 .widget-mic-status { flex-shrink:0;width:37px;margin-left:12px;overflow:hidden;height:24px;display:flex;align-items:center;border-left:1px solid var(--widget-line);padding-left:12px; }
 .widget-mic-off,
-.widget-morph[data-mic-only][data-open=false] .widget-mic[aria-pressed=true] { flex:none;display:grid;place-items:center;width:24px;height:24px;border-radius:7px;color:#E5484D;background:rgba(229,72,77,.14); }
 .mic-feedback { margin:6px auto;font-size:13px;text-align:center; }
 .mic-pending-status { position:absolute;z-index:2;margin:0;font-size:12px;line-height:18px;pointer-events:none; }
 .widget-preview > .mic-pending-status { top:-36px;left:44px;right:125px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
 .note-footer > .mic-pending-status { anchor-name:--mic-pending;bottom:max(100%,var(--playback-inset,0px));inset-inline:0;width:fit-content;max-width:100%;margin:auto;padding:2px 8px;border-radius:4px;background:var(--bg); }
 .widget-time { width:0;overflow:hidden;margin-left:0;white-space:nowrap;font-size:10px;font-weight:500;font-variant-numeric:tabular-nums;text-box:trim-both cap alphabetic;line-height:15px;opacity:0; }
 .widget-pill[data-open=true] .widget-time { width:var(--time-width);margin-left:12px;opacity:.8; }
-.widget-morph[data-mic-only] .widget-time { max-width:var(--time-width);anchor-name:--widget-clock; }
 .widget-pill[data-open=true] .widget-mic-status { width:0;margin-left:0;padding-left:0;border-left-width:0;opacity:0; }
 .widget-mic-control { opacity:0;visibility:hidden;pointer-events:none; }
 .widget-pill[data-open=true] .widget-mic-control { opacity:1;visibility:visible;pointer-events:auto; }
 /* Keep the compact control beside the moving clock. When muted, the same icon also paints the resting badge. */
-.widget-morph[data-mic-only] .widget-mic { left:anchor(--widget-clock right);right:auto;margin-left:9px; }
-.widget-morph[data-mic-only] .widget-mic-off { visibility:hidden; }
-.widget-morph[data-mic-only] .widget-mic-control:has([aria-pressed=true]) { opacity:1;visibility:visible; }
-.widget-morph[data-mic-only][data-open=false] .widget-mic[aria-pressed=true] { margin-left:25px; }
-/* At rest the recorder is a narrow column (widgetColumnHeight): logo, level and any mute badge, then the screenshot button. */
-.widget-morph.widget-pill[data-open=false] .widget-readout { flex-direction:column;top:8px;left:0;right:0;transform:none;padding:0;gap:8px; }
-.widget-morph.widget-pill[data-open=false] .widget-readout>* { margin:0; }
-.widget-morph.widget-pill[data-open=false] .widget-brand svg { transform-origin:center; }
-.widget-morph.widget-pill[data-open=false] .widget-time { position:absolute; }
-.widget-morph.widget-pill[data-open=false] .widget-mic-status { width:24px;height:auto;padding:8px 0 0;border-left:0;border-top:1px solid var(--widget-line); }
-/* The column keeps its own badge; the mic-only control comes back with the open row. */
-.widget-morph.widget-pill[data-mic-only][data-open=false] .widget-mic-off { visibility:visible; }
-.widget-morph.widget-pill[data-mic-only][data-open=false] .widget-mic-control { opacity:0;visibility:hidden; }
-.widget-shot { position:absolute;z-index:2;display:grid;place-items:center;width:28px;height:28px;border-radius:5px;color:var(--pill-ink);opacity:.8; }
-.widget-shot:hover:not(:disabled) { background:#FFFFFF14;opacity:1; }
-.widget-shot:focus-visible { outline:2px solid var(--pill-accent); }
-.widget-shot:disabled { opacity:.4; }
-.widget-morph[data-open=false] .widget-shot { left:calc(50% - 14px);bottom:8px; }
-/* Open, it sits in the header row beside the mic. */
-.widget-morph[data-open=true] .widget-shot { right:41px;top:var(--row-center);transform:translateY(-50%); }
-.widget-morph[data-open=true]:not([data-mic-only]) .widget-readout { right:78px; }
-.widget-morph[data-mic-only][data-open=true] .widget-shot { left:anchor(--widget-clock right);right:auto;margin-left:41px; }
+/*
+ * The minimised recorder: a quiet capsule of three controls (QUIET_WIDTH x QUIET_HEIGHT in shared/widgetMorph.ts).
+ * It follows the light or dark Sundial surface, keeps its icons muted, and only the voice level moves.
+ */
+.quiet-pill { position:absolute;visibility:hidden;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+  border-radius:9999px;background:var(--float);border:1px solid var(--line);box-shadow:var(--shadow-soft);color:var(--muted);
+  user-select:none;touch-action:none;cursor:grab;direction:ltr; }
+.quiet-control { flex:none;display:grid;place-items:center;width:28px;height:28px;border-radius:9999px;color:inherit;cursor:default; }
+.quiet-control:focus-visible { outline:2px solid var(--focus);outline-offset:-2px; }
+button.quiet-control:hover:not(:disabled) { color:var(--ink);background:color-mix(in srgb, var(--ink) 8%, transparent); }
+button.quiet-control:disabled { opacity:.4; }
+.quiet-level { color:var(--accent);cursor:pointer; }
+.quiet-pill[data-state=muted] .quiet-level { color:var(--danger); }
+.quiet-pill[data-state=warning] .quiet-level { color:var(--accent); }
+.quiet-stop:hover:not(:disabled) { color:var(--danger) !important; }
+@media (prefers-reduced-motion:no-preference) {
+  button.quiet-control { transition:background-color var(--dur-micro) var(--ease-out),color var(--dur-micro) var(--ease-out); }
+}
 .widget-preview { position:absolute;inset:52px auto auto 0;width:var(--preview-width);height:var(--preview-height);display:flex;flex-direction:column;padding:0 4px 12px 12px;color:var(--pill-ink);font-size:14px;line-height:21px;cursor:default; }
-/* Keep the transcript mounted at its opened size throughout the morph. */
+/* The notch keeps its transcript mounted at its opened size while it opens. */
 .widget-preview[aria-hidden=true] { opacity:0;visibility:hidden;pointer-events:none; }
 .widget-preview[aria-hidden=true] * { animation-play-state:paused !important; }
 @media (prefers-reduced-motion:no-preference) {
   .widget-preview[aria-hidden=false] { animation:motion-fade var(--dur-micro) var(--ease-out); }
 }
 @media (prefers-reduced-motion:no-preference) {
-  .widget-morph[data-ready=true] { transition:left var(--widget-duration) var(--widget-ease),top var(--widget-duration) var(--widget-ease),width var(--widget-duration) var(--widget-ease),height var(--widget-duration) var(--widget-ease),border-radius var(--widget-duration) var(--widget-ease); }
-  .widget-morph { --widget-duration:var(--dur-base);--widget-ease:var(--ease-out); }
-  .widget-morph[data-open=true] { --widget-duration:var(--dur-surface);--widget-ease:var(--ease-soft); }
-  .widget-morph .widget-readout { transition:top var(--widget-duration) var(--widget-ease),right var(--widget-duration) var(--widget-ease),padding-left var(--widget-duration) var(--widget-ease); }
-  .widget-morph .widget-brand svg { transition:transform var(--widget-duration) var(--widget-ease); }
-  .widget-morph .widget-time { transition:width var(--widget-duration) var(--widget-ease),margin-left var(--widget-duration) var(--widget-ease),opacity var(--widget-duration) var(--widget-ease); }
-  .widget-morph .widget-mic-status { transition:width var(--widget-duration) var(--widget-ease),margin-left var(--widget-duration) var(--widget-ease),padding-left var(--widget-duration) var(--widget-ease),border-left-width var(--widget-duration) var(--widget-ease),opacity var(--widget-duration) var(--widget-ease); }
-  .widget-morph .widget-mic { transition:top var(--widget-duration) var(--widget-ease); }
-  .widget-morph[data-mic-only] { --widget-duration:var(--dur-micro);--widget-ease:var(--ease-in-out); }
-  .widget-morph[data-mic-only][data-open=true] { --widget-duration:var(--dur-base);--widget-ease:var(--ease-out); }
-  .widget-morph[data-mic-only] .widget-mic { transition:margin-left var(--widget-duration) var(--widget-ease),width var(--widget-duration) var(--widget-ease),height var(--widget-duration) var(--widget-ease),border-radius var(--widget-duration) var(--widget-ease),transform calc(var(--dur-base) * 5 / 6) var(--ease-out); }
-  .widget-morph[data-mic-only] .widget-mic:active:not(:disabled) { transform:translateY(-50%) scale(.96); }
-  .widget-morph .widget-preview,.widget-mic-control { transition:opacity var(--dur-micro) var(--ease-out),visibility 0s var(--dur-base); }
-  .widget-morph[data-open=true] .widget-preview,.widget-pill[data-open=true] .widget-mic-control { transition-delay:0s; }
-  /* Give the digits room before revealing them; fade them out before the slot closes. */
-  .widget-morph[data-mic-only] .widget-time { transition:width var(--widget-duration) var(--widget-ease),margin-left var(--widget-duration) var(--widget-ease),opacity calc(var(--dur-micro) / 2) var(--ease-out); }
-  .widget-morph[data-mic-only] .widget-mic-control { transition:opacity calc(var(--dur-micro) / 2) var(--ease-out),visibility 0s var(--dur-micro); }
-  .widget-morph[data-mic-only][data-open=true] .widget-time { transition:width var(--dur-micro) var(--ease-out),margin-left var(--widget-duration) var(--widget-ease),opacity var(--dur-micro) var(--ease-out) calc(var(--dur-micro) / 2); }
-  .widget-morph[data-mic-only][data-open=true] .widget-mic-control { transition:opacity var(--dur-micro) var(--ease-out) calc(var(--dur-micro) / 2),visibility 0s; }
-}
-@media (prefers-reduced-motion:reduce) {
-  /* Open at the final size. On exit, hold the row still until the controls have faded. */
-  .widget-morph[data-mic-only] { --hold-row:var(--dur-micro); }
-  .widget-morph[data-mic-only][data-open=true] { --hold-row:0s; }
-  .widget-morph[data-mic-only][data-ready=true] { transition:width 0s var(--hold-row),left 0s var(--hold-row); }
-  .widget-morph[data-mic-only] .widget-readout { transition:right 0s var(--hold-row),padding-left 0s var(--hold-row); }
-  .widget-morph[data-mic-only] .widget-time { transition:opacity var(--dur-micro) var(--ease-out),width 0s var(--hold-row),margin-left 0s var(--hold-row); }
-  .widget-morph[data-mic-only] .widget-mic-control { transition:opacity var(--dur-micro) var(--ease-out),visibility 0s var(--hold-row); }
-  .widget-morph[data-mic-only] .widget-mic { transition:margin-left 0s var(--hold-row),width 0s var(--hold-row),height 0s var(--hold-row),border-radius 0s var(--hold-row); }
+  .widget-mic-control { transition:opacity var(--dur-micro) var(--ease-out),visibility 0s var(--dur-base); }
+  .widget-pill[data-open=true] .widget-mic-control { transition-delay:0s; }
 }
 .recording-wave { flex:none;overflow:visible; }
 .recording-wave line { transform-origin:center;transform-box:view-box; }

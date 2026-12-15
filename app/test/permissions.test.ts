@@ -40,6 +40,15 @@ describe('permission status from the helper', () => {
     expect(taps).toHaveLength(1)
     expect((await p.status()).systemAudio).toBe('asked')
   })
+  it('the store build reads call audio as on once a recording heard sound from the tap', async () => {
+    let heard = false
+    const p = createPermissions({ helper: async () => ({ systemAudio: 1 }), notifications: () => 'unknown', askNotifications: async () => 'unknown', open: () => {},
+      store: { askAudio: async () => {}, audioAsked: () => true, setAudioAsked: () => {}, audioHeard: () => heard } })
+    expect((await p.status()).systemAudio).toBe('asked')
+    heard = true
+    expect((await p.status()).systemAudio).toBe('granted')
+    expect(await p.request('systemAudio')).toBe('granted')
+  })
   it('a failing helper reads as unknown, never an error', async () => {
     const p = createPermissions({ helper: async () => { throw new Error('gone') }, notifications: () => 'unknown', askNotifications: async () => 'unknown', open: () => {} })
     expect(await p.status()).toEqual({ mic: 'unknown', systemAudio: 'unknown', calendar: 'unknown', accessibility: 'unknown', notifications: 'unknown', screen: 'unknown' })

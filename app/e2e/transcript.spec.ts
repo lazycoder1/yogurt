@@ -158,11 +158,12 @@ test('transcription trouble shows in the widget in plain words', async () => {
     await page.getByRole('tab', { name: 'Transcript', exact: true }).click()
     await expect(page.getByTestId('note-state')).toHaveAttribute('data-state', 'recording')
     await fake(app, 'warn', 'falling-behind')
-    // the recorder shows a warning sign; the words are inside the expanded recorder
+    // the recorder shows a warning sign in its level's place; the words are its tooltip and status
     const w = await windowOf(app, '#widget')
-    await expect(w.getByTestId('widget-note')).toHaveText('Teardown is falling behind. Some lines may be missing.')
+    await expect(w.getByTestId('widget-warning')).toBeVisible()
+    await expect(w.getByTestId('widget-open')).toHaveAttribute('title', 'Teardown is falling behind. Some lines may be missing.')
     await fake(app, 'warn', 'transcribe-failed')
-    await expect(w.getByTestId('widget-note')).toHaveText('Some lines are missing for now. Teardown will fill them in from the recording after the meeting.')
+    await expect(w.getByRole('status')).toHaveText('Some lines are missing for now. Teardown will fill them in from the recording after the meeting.')
   } finally { await app.close() }
 })
 

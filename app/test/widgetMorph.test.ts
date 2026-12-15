@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { notchLayout, PILL_FIRST_HEIGHT, PILL_WIDTH, WidgetIntent, WidgetRow, widgetColumnHeight, widgetContains, widgetDragLayout, widgetExpanded, widgetHovered, widgetLayout, widgetRestLayout, widgetSettings, widgetSizedPill } from '../src/shared/widgetMorph'
+import { notchLayout, QUIET_CONTROL, QUIET_HEIGHT, QUIET_MARGIN, QUIET_WIDTH, WidgetIntent, widgetContains, widgetLayout, widgetSettings, widgetSizedPill } from '../src/shared/widgetMorph'
 import { WidgetModel } from '../src/main/widgetModel'
 
 it('keeps a wider scaled notch inside the native click target limit', () => {
@@ -65,138 +65,32 @@ describe('recorder hover intent', () => {
   })
 })
 
-describe('recorder row width', () => {
-  it('asks for a new fit only when the row really changed width', () => {
-    const row = new WidgetRow()
-    row.fitted(49.3)
-    // The watcher's first report, and any repeat of it, is the width the pill already fits.
-    expect(row.moved(49.3)).toBe(false)
-    expect(row.moved(49.3004)).toBe(false)
-    // A wider font or badge while the clock keeps four characters.
-    expect(row.moved(52.1)).toBe(true)
-    row.fitted(52.1)
-    expect(row.moved(52.1)).toBe(false)
-    expect(row.moved(49.3)).toBe(true)
-  })
-  it('never asks for a fit before the first one, or for a row with no width', () => {
-    const row = new WidgetRow()
-    expect(row.moved(49.3)).toBe(false)
-    row.fitted(49.3)
-    expect(row.moved(0)).toBe(false)
-    expect(row.moved(Number.NaN)).toBe(false)
-  })
-  it('settles after one fit per width, however often the watcher reports', () => {
-    const row = new WidgetRow()
-    row.fitted(49.3)
-    let fits = 0
-    for (const width of [52.1, 52.1, 52.1, 52.1]) if (row.moved(width)) { fits++; row.fitted(width) }
-    expect(fits).toBe(1)
-  })
-})
-
 describe('recorder geometry', () => {
   const area = { x: -1200, y: -100, width: 1200, height: 900 }
-  it.each([-1200, -200])('keeps the card and its shared edge fixed through mute, row growth and unmute at x=%s', x => {
-    const initial = widgetLayout({ x, y: 0, width: 79, height: 42 }, area)
-    const left = x === area.x
-    const edge = left ? initial.pill.x : initial.pill.x + initial.pill.width
-    let frame = initial
-    for (const width of [128, 79, 109, 158, 109, 79]) {
-      const pill = widgetSizedPill(frame, width + 0.2)
-      expect(pill).toEqual({ ...initial.pill, width, x: left ? edge : edge - width })
-      frame = { ...frame, pill }
-      expect(widgetExpanded(frame, false)).toEqual(widgetExpanded(initial, false))
-    }
+  it('makes the window the capsule plus its shadow margin, and nothing more', () => {
+    const pill = { x: -500, y: 200, width: QUIET_WIDTH, height: QUIET_HEIGHT }, result = widgetLayout(pill, area)
+    expect(QUIET_MARGIN).toBe(6)
+    expect(result.bounds).toEqual({ x: -506, y: 194, width: 48, height: 108 })
+    expect(result.pill).toEqual({ x: 6, y: 6, width: 36, height: 96 })
+    expect(result.open).toEqual(result.pill)
+    expect(result.up).toBe(false)
   })
-  it.each([
-    [-200, 0, -413, 0], [-1200, 0, -1200, 0], [-200, 750, -413, 346], [-1200, 750, -1200, 346],
-  ])('keeps the pill at %s,%s and grows inward', (x, y, openX, openY) => {
-    const pill = { x, y, width: 127, height: 42 }, result = widgetLayout(pill, area)
-    expect(result.bounds.x + result.pill.x).toBe(x)
-    expect(result.bounds.y + result.pill.y).toBe(y)
-    expect(result.bounds.x + result.open.x).toBe(openX)
-    expect(result.bounds.y + result.open.y).toBe(openY)
+  it.each([[-1200, -100], [-36, -100], [-1200, 704], [-36, 704], [-9999, 9999]])('keeps a capsule at %i,%i whole on the work area, its shadow trimmed there', (x, y) => {
+    const result = widgetLayout({ x, y, width: QUIET_WIDTH, height: QUIET_HEIGHT }, area)
+    const pill = { x: result.bounds.x + result.pill.x, y: result.bounds.y + result.pill.y }
+    expect(pill.x).toBe(Math.max(-1200, Math.min(-36, x)))
+    expect(pill.y).toBe(Math.max(-100, Math.min(704, y)))
     expect(result.bounds.x).toBeGreaterThanOrEqual(area.x)
     expect(result.bounds.y).toBeGreaterThanOrEqual(area.y)
-    expect(result.bounds.x + result.bounds.width).toBeLessThanOrEqual(0)
-    expect(result.bounds.y + result.bounds.height).toBeLessThanOrEqual(800)
+    expect(result.bounds.x + result.bounds.width).toBeLessThanOrEqual(area.x + area.width)
+    expect(result.bounds.y + result.bounds.height).toBeLessThanOrEqual(area.y + area.height)
+    expect(result.bounds.width).toBeLessThanOrEqual(QUIET_WIDTH + 2 * QUIET_MARGIN)
+    expect(result.bounds.height).toBeLessThanOrEqual(QUIET_HEIGHT + 2 * QUIET_MARGIN)
   })
-  it('fits a small work area while preserving the pill location', () => {
-    const result = widgetLayout({ x: 80, y: 130, width: 118, height: 42 }, { x: 0, y: 0, width: 250, height: 200 })
-    expect(result.bounds).toEqual({ x: 0, y: 0, width: 250, height: 200 })
-    expect(widgetExpanded(result, false)).toEqual(result.bounds)
-    expect(result.pill).toMatchObject({ x: 80, y: 130 })
-  })
-  it.each([42, 180, 390, 446])('clamps the visible %spt surface at every edge and keeps room to open', height => {
-    for (const y of [0, 700]) {
-      const frame = widgetLayout({ x: -600, y, width: 127, height: 42 }, area)
-      const up = frame.pill.y > frame.open.y
-      const surface = height === 42 ? frame.pill : { ...frame.open, height, y: frame.open.y + (up ? frame.open.height - height : 0) }
-      for (const dx of [-9999, 9999]) for (const dy of [-9999, 9999]) {
-        const moved = widgetDragLayout(frame, surface, dx, dy, area)
-        const left = moved.bounds.x + surface.x + moved.pill.x - frame.pill.x
-        const top = moved.bounds.y + surface.y + moved.pill.y - frame.pill.y
-        expect(left).toBe(dx < 0 ? area.x : area.x + area.width - surface.width)
-        expect(top).toBe(dy < 0 ? area.y : area.y + area.height - surface.height)
-        expect(moved.bounds.x).toBeGreaterThanOrEqual(area.x)
-        expect(moved.bounds.y).toBeGreaterThanOrEqual(area.y)
-        expect(moved.bounds.x + moved.bounds.width).toBeLessThanOrEqual(area.x + area.width)
-        expect(moved.bounds.y + moved.bounds.height).toBeLessThanOrEqual(area.y + area.height)
-        expect(widgetExpanded(moved, false)).toMatchObject({ width: 340, height: 390 })
-        if (height === 390 || height === 446) {
-          const resumedHeight = Math.min(height, moved.open.height)
-          const resumedUp = moved.pill.y + moved.pill.height > moved.open.y + moved.open.height / 2
-          expect(moved.bounds.x + moved.open.x).toBe(left)
-          expect(moved.bounds.y + moved.open.y + (resumedUp ? moved.open.height - resumedHeight : 0)).toBe(top)
-          expect(resumedHeight).toBe(height)
-        }
-      }
-    }
-  })
-  it('keeps a fractional spring surface intact inside integer native bounds', () => {
-    const frame = widgetLayout({ x: -600, y: 0, width: 127, height: 42 }, area)
-    const surface = { ...frame.open, x: frame.open.x - 0.5, y: frame.open.y - 0.5, width: 341, height: 391 }
-    for (const delta of [-9999, 9999]) {
-      const moved = widgetDragLayout(frame, surface, delta, delta, area)
-      expect(Object.values(moved.bounds).every(Number.isInteger)).toBe(true)
-      expect(moved.bounds.width).toBeGreaterThanOrEqual(surface.width)
-      expect(moved.bounds.height).toBeGreaterThanOrEqual(surface.height)
-      const left = moved.bounds.x + surface.x + moved.pill.x - frame.pill.x
-      const top = moved.bounds.y + surface.y + moved.pill.y - frame.pill.y
-      expect(left).toBe(delta < 0 ? area.x : area.x + area.width - surface.width)
-      expect(top).toBe(delta < 0 ? area.y : area.y + area.height - surface.height)
-    }
-  })
-  it.each([false, true])('restores normal dimensions across repeated edge drags and reopen, warning=%s', warning => {
-    const height = warning ? 446 : 390
-    for (const y of [0, 700]) {
-      let frame = widgetLayout({ x: -600, y, width: 127, height: 42 }, area)
-      const expanded = widgetExpanded(frame, warning)
-      let surface = { ...expanded, x: expanded.x + 100, y: expanded.y + (frame.up ? height - 180 : 0), width: 240, height: 180 }
-      for (const [dx, dy] of [[-9999, -9999], [9999, 9999], [-9999, 9999], [9999, -9999], [-100, 100]]) {
-        const dragged = widgetDragLayout(frame, surface, dx, dy, area)
-        const visible = {
-          ...surface,
-          x: dragged.bounds.x + surface.x + dragged.pill.x - frame.pill.x,
-          y: dragged.bounds.y + surface.y + dragged.pill.y - frame.pill.y,
-        }
-        const restored = widgetRestLayout(dragged, area, height)
-        const reopened = widgetExpanded(restored, warning)
-        expect(reopened).toMatchObject({ width: 340, height })
-        expect(restored.bounds.x + reopened.x).toBeGreaterThanOrEqual(area.x)
-        expect(restored.bounds.y + reopened.y).toBeGreaterThanOrEqual(area.y)
-        expect(restored.bounds.x + reopened.x + reopened.width).toBeLessThanOrEqual(area.x + area.width)
-        expect(restored.bounds.y + reopened.y + reopened.height).toBeLessThanOrEqual(area.y + area.height)
-        // Growing the native frame does not move the frozen surface; a settled card stays at its drop point.
-        expect(restored.bounds.x + surface.x + restored.pill.x - frame.pill.x).toBe(visible.x)
-        expect(restored.bounds.y + surface.y + restored.pill.y - frame.pill.y).toBe(visible.y)
-        if (surface.width === 340) {
-          expect(restored.bounds.x + reopened.x).toBe(visible.x)
-          expect(restored.bounds.y + reopened.y).toBe(visible.y)
-        }
-        frame = restored; surface = reopened
-      }
-    }
+  it('fits a work area smaller than the capsule', () => {
+    const result = widgetLayout({ x: 80, y: 130, width: QUIET_WIDTH, height: QUIET_HEIGHT }, { x: 0, y: 0, width: 30, height: 60 })
+    expect(result.bounds).toEqual({ x: 0, y: 0, width: 30, height: 60 })
+    expect(result.pill).toEqual({ x: 0, y: 0, width: 30, height: 60 })
   })
   it('excludes transparent corners and includes the full animated surface', () => {
     const surface = { x: 200, y: 10, width: 118, height: 42, radius: 10 }
@@ -222,38 +116,29 @@ it('offers Settings only for missing microphone or call audio', () => {
   expect(widgetSettings(model.view(4001)!.note)).toBe('mic')
 })
 
-describe('the resting column', () => {
-  it('stacks the mark, meter and screenshot button, and grows for a badge', () => {
-    // 9 + 24 + 8 + 16 + 8 + 28 + 9
-    expect(PILL_FIRST_HEIGHT).toBe(102)
-    expect(widgetColumnHeight([24, 16])).toBe(102)
-    expect(widgetColumnHeight([24, 16, 33])).toBe(143)
-    // a collapsed item (0pt) takes no gap
-    expect(widgetColumnHeight([24, 16, 0])).toBe(102)
-    expect(PILL_FIRST_HEIGHT).toBeGreaterThan(PILL_WIDTH)
+describe('the minimised capsule', () => {
+  it('is a small vertical capsule of three 28pt controls, and only that', () => {
+    expect(QUIET_CONTROL).toBe(28)
+    // 4pt inset either side of a 28pt control; three controls, 2pt apart, inside 4pt top and bottom
+    expect(QUIET_WIDTH).toBe(36)
+    expect(QUIET_HEIGHT).toBe(4 + 28 + 2 + 28 + 2 + 28 + 4)
+    expect(QUIET_HEIGHT).toBeGreaterThan(2 * QUIET_WIDTH)
   })
-  it('keeps the top edge it shares with a card that opens down, and the bottom one with a card that opens up', () => {
+  it('keeps the right edge and the top when it takes its size', () => {
     const area = { x: 0, y: 0, width: 1200, height: 800 }
-    const down = widgetLayout({ x: 1146, y: 300, width: 42, height: 102 }, area)
-    expect(down.up).toBe(false)
-    const taller = widgetSizedPill(down, 42, 143)
-    expect(taller).toEqual({ ...down.pill, height: 143 })
-    const up = widgetLayout({ x: 1146, y: 690, width: 42, height: 102 }, area)
-    expect(up.up).toBe(true)
-    const grown = widgetSizedPill(up, 42, 143)
-    expect(grown.y + grown.height).toBe(up.pill.y + up.pill.height)
-    // the open card stays where it was
-    expect(widgetExpanded({ ...up, pill: grown }, false)).toEqual(widgetExpanded(up, false))
-    // the right edge too, when the column turns into a wider row
-    const row = widgetSizedPill(down, 189, 42)
-    expect(row.x + row.width).toBe(down.pill.x + down.pill.width)
-    expect(row.y).toBe(down.pill.y)
+    // an older, larger pill remembered from before: the capsule keeps its right edge on screen
+    const older = widgetLayout({ x: 1146, y: 300, width: 42, height: 102 }, area)
+    const capsule = widgetSizedPill(older, QUIET_WIDTH, QUIET_HEIGHT)
+    expect(capsule).toMatchObject({ width: 36, height: 96, y: older.pill.y })
+    expect(capsule.x + capsule.width).toBe(older.pill.x + older.pill.width)
+    // a bigger size is not cut to the old window: the window refits around it
+    expect(widgetSizedPill(widgetLayout({ x: 500, y: 300, width: 36, height: 96 }, area), 60, 140)).toEqual({ x: 6 + 36 - 60, y: 6, width: 60, height: 140 })
   })
-  it('opens on hover anywhere on the pill but its screenshot button', () => {
-    const surface = { x: 0, y: 0, width: 42, height: 102, radius: 10 }, button = { x: 7, y: 65, width: 28, height: 28 }
-    expect(widgetHovered(surface, 21, 20, [button])).toBe(true)
-    expect(widgetHovered(surface, 21, 80, [button])).toBe(false)
-    expect(widgetHovered(surface, 21, 80)).toBe(true)
-    expect(widgetHovered(surface, 60, 20, [button])).toBe(false)
+  it('takes clicks across its whole rounded body, never its transparent corners', () => {
+    const surface = { x: 0, y: 0, width: QUIET_WIDTH, height: QUIET_HEIGHT, radius: QUIET_WIDTH / 2 }
+    expect(widgetContains(surface, 18, 48)).toBe(true)
+    expect(widgetContains(surface, 18, 2)).toBe(true)
+    expect(widgetContains(surface, 1, 1)).toBe(false)
+    expect(widgetContains(surface, 35, 95)).toBe(false)
   })
 })

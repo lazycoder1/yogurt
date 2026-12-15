@@ -5,25 +5,24 @@ import { widgetDragDelta, isWidgetClick, type WidgetPress } from '../../../share
 import { Loading } from '../components/Loading'
 import { bubbles, turns, withLive } from '../../../shared/transcript'
 import { Fragment, type CSSProperties, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { ArrowDown, MicOff, Pause, Screenshot, TriangleAlert } from '../components/Icons'
+import { ArrowDown, MicOff, Pause, Screenshot, Square, TriangleAlert } from '../components/Icons'
 import { shortcutLabel } from '../../../shared/dictation'
 import { FREEZE_SHORTCUT } from '../../../shared/teardown'
 import { onMac } from '../keys'
 import type { Segment, TranscriptPartial, WidgetView } from '../../../shared/types'
 import { formatElapsed } from '../../../shared/wave'
 import { t } from '../../../shared/i18n'
-import { MicToggle, useMicFeedback } from '../components/MicToggle'
+import { MicToggle } from '../components/MicToggle'
 import { micIsOff } from '../../../shared/types'
-import { RecordingPill } from '../components/RecordingPill'
 import { LiveWords } from '../components/Transcript'
 import { glide } from '../motion'
 import { afterFinal, joinWords } from '../../../shared/liveWords'
 import { ScrollFade } from '../components/ScrollFade'
-import { useWidgetLayout, useWidgetMorph } from './widgetMorph'
+import { useQuietPill, useWidgetLayout, useWidgetMorph, type WidgetPresses } from './widgetMorph'
 import { Logo } from '../components/Logo'
 import { LevelBars } from '../components/LevelBars'
 import './notch.css'
-import { widgetSettings, type WidgetLayout } from '../../../shared/widgetMorph'
+import type { WidgetLayout } from '../../../shared/widgetMorph'
 
 function useElapsed(v: WidgetView | null): string {
   const [text, setText] = useState('0:00')
@@ -39,7 +38,7 @@ function useElapsed(v: WidgetView | null): string {
 }
 
 /** A click opens the note; a drag moves the recorder without opening it on release. */
-function useDragOrClick(onClick: () => void, hover: ReturnType<typeof useWidgetMorph>) {
+function useDragOrClick(onClick: () => void, hover: WidgetPresses) {
   const s = useRef<WidgetPress | null>(null)
   const cancel = () => {
     if (!s.current) return
@@ -108,7 +107,7 @@ export function Widget() {
   const time = useElapsed(view)
   if (!layout || !view) return null
   if (layout.notch) return <RecordingNotch key={view.meetingId} view={view} time={time} layout={layout} />
-  return view.kind === 'recording' && !view.paused ? <Recording key={view.meetingId} view={view} time={time} layout={layout} /> : null
+  return view.kind === 'recording' && !view.paused ? <Recording key={view.meetingId} view={view} layout={layout} /> : null
 }
 
 type RecordingProps = { view: WidgetView; time: string; layout: WidgetLayout }
@@ -120,41 +119,49 @@ type RecordingProps = { view: WidgetView; time: string; layout: WidgetLayout }
 export function ScreenshotButton({ view }: { view: WidgetView }) {
   const label = t('Freeze the screen to mark it up ({keys})', { keys: shortcutLabel(FREEZE_SHORTCUT, onMac()) })
   const live = view.kind === 'recording' && !view.paused
-  return <button type="button" className="widget-shot" data-testid="widget-shot" aria-label={label} title={label} disabled={!live}
+  return <button type="button" className="quiet-control" data-testid="widget-shot" aria-label={label} title={label} disabled={!live}
     onClick={e => { e.stopPropagation(); if (live) void window.yogurt.teardown.freeze() }}>
-    <Screenshot size={18} />
+    <Screenshot size={16} aria-hidden="true" />
   </button>
 }
 
-function Recording({ view, time, layout }: RecordingProps) {
+/**
+ * What the voice indicator says instead of a card: a warning about the recording. A transcript hint has its say for
+ * a few seconds (until it has passed), then the capsule is quiet again.
+ */
+function widgetWarning(view: WidgetView): string | undefined {
+  return (view.note && !view.note.passed ? view.note.text : undefined) ?? (view.micState === 'unconfirmed' ? t('Mic mute couldn’t be confirmed.') : view.micState === 'still-off' ? t('Mic is still off. Try again.') : undefined)
+}
+
+/**
+ * The minimised recorder, in the spirit of a dictation app's floating indicator: a small vertical capsule with three
+ * controls and nothing to read. The voice level (a press there, or anywhere on the capsule outside its buttons, opens
+ * the meeting; a drag moves it), Stop, and the screen freeze. A muted mic or a warning shows in the level's place.
+ */
+function Recording({ view, layout }: { view: WidgetView; layout: WidgetLayout }) {
   const card = useRef<HTMLDivElement>(null)
   const muted = micIsOff(view.micState)
-  const feedback = useMicFeedback(view.micState)
-  const showFeedback = view.micState === 'unconfirmed' || view.micState === 'still-off'
-  const liveTranscript = !view.transcriptionDeferred && !view.transcriptionManual
-  const note = view.note
-  const permission = widgetSettings(note)
-  const micOnly = !liveTranscript && !note && !showFeedback && !feedback.delayed
-  const hover = useWidgetMorph(card, layout, (!!note && !note.passed) || showFeedback, time, muted, micOnly)
-  const press = useDragOrClick(() => window.yogurt.widget.open(), hover)
-  return <RecordingPill ref={card} time={time} expanded={hover.open} muted={muted} data-testid="widget" data-kind="recording" role={hover.open ? 'group' : 'button'} tabIndex={0}
-    className="widget-morph" data-mic-only={micOnly || undefined} {...press}
-    onFocus={e => { if (e.target.matches(':focus-visible')) hover.focus(true) }}
-    onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) hover.focus(false) }}
-    onMouseMove={e => hover.pointer(e.clientX, e.clientY)}
-    onMouseLeave={() => hover.pointer(-1, -1)}
-    aria-label={[t('Recording {title}', { title: view.title }), muted && t('Mic off in {product}')].filter(Boolean).join('. ')} title={view.note?.text ?? t('Recording {title}', { title: view.title })}>
-    <div className="widget-mic-control" inert={!hover.open}><MicToggle pill id={view.meetingId} state={view.micState} /></div>
+  const warning = widgetWarning(view)
+  const presses = useQuietPill(card, layout)
+  const press = useDragOrClick(() => window.yogurt.widget.open(), presses)
+  const open = t('Open {title}', { title: view.title })
+  const status = [t('Recording {title}', { title: view.title }), muted && t('Mic off in {product}'), warning].filter(Boolean).join('. ')
+  const stop = t('Stop recording')
+  return <div ref={card} data-testid="widget" data-kind="recording" className="quiet-pill" role="group" aria-label={t('Recording')}
+    data-state={warning ? 'warning' : muted ? 'muted' : 'live'} {...press} onKeyDown={undefined}>
+    <div data-testid="widget-open" className="quiet-control quiet-level" role="button" tabIndex={0} aria-label={`${status}. ${open}`} title={warning ?? open}
+      onKeyDown={press.onKeyDown}>
+      {warning ? <TriangleAlert data-testid="widget-warning" size={15} aria-hidden="true" />
+        : muted ? <MicOff data-testid="widget-mic-off" size={15} aria-hidden="true" />
+        : <LevelBars testId="widget-wave" height={18} stillBars axis="down" />}
+    </div>
+    <span className="sr-only" role="status">{warning ?? (muted ? t('Mic off in {product}') : '')}</span>
+    <button type="button" className="quiet-control quiet-stop" data-testid="widget-stop" aria-label={stop} title={stop}
+      onClick={e => { e.stopPropagation(); window.yogurt.widget.stop() }}>
+      <Square size={11} fill="currentColor" strokeWidth={0} aria-hidden="true" />
+    </button>
     <ScreenshotButton view={view} />
-    {!micOnly && <div data-testid="widget-preview" className="widget-preview" role="region" aria-label={liveTranscript ? t('Transcript') : t('Recording')} inert={!hover.open} aria-hidden={!hover.open}>
-      {feedback.message}
-      {note && <div className="widget-preview-warning" role="status">
-        <p data-testid="widget-note" data-tone={note.tone}><TriangleAlert data-testid="widget-warning" size={14} aria-hidden="true" />{note.text}</p>
-        {permission && <button className="workspace-button widget-settings" onClick={() => { void window.yogurt.permissions.open(permission) }}>{t('Open Settings')}</button>}
-      </div>}
-      {liveTranscript && <PreviewTranscript meetingId={view.meetingId} open={hover.open} />}
-    </div>}
-  </RecordingPill>
+  </div>
 }
 
 export function RecordingNotch({ view, time, layout }: RecordingProps) {

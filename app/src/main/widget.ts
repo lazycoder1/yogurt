@@ -11,13 +11,13 @@ import { micIsOff, type RecordingIndicator } from '../shared/types'
 import { floatingType, floatOverFullScreen } from './float'
 import { isFake } from './paths'
 import { t, onLanguage } from '../shared/i18n'
-import { MAX_WIDGET_SURFACE, PILL_FIRST_HEIGHT, PILL_WIDTH, notchLayout, type DisplayNotch, widgetLayout, widgetDragLayout, widgetRestLayout, widgetSizedPill, widgetContains, type WidgetSurface, type WidgetLayout } from '../shared/widgetMorph'
+import { MAX_WIDGET_SURFACE, QUIET_HEIGHT, QUIET_WIDTH, notchLayout, type DisplayNotch, widgetLayout, widgetSizedPill, widgetContains, type WidgetSurface, type WidgetLayout } from '../shared/widgetMorph'
 
 const BACKGROUND = process.env.YOGURT_BACKGROUND === '1'
-/** The resting pill is a narrow column (logo, level, screenshot button); the renderer measures its real height. */
-const FIRST_W = PILL_WIDTH, FIRST_H = PILL_FIRST_HEIGHT
+/** The minimised recorder is a small vertical capsule (level, stop, screen freeze); the renderer reports its size. */
+const FIRST_W = QUIET_WIDTH, FIRST_H = QUIET_HEIGHT
 /** The smallest and largest pill the renderer may ask for, either way. */
-const MIN_SIDE = 40, MAX_SIDE = 340
+const MIN_SIDE = 32, MAX_SIDE = 340
 
 /** Remembered while Yogurt runs, including the next meeting and temporary warning cards. */
 let lastSize = { width: FIRST_W, height: FIRST_H }
@@ -44,7 +44,7 @@ function createWindow(os = 'darwin'): BrowserWindow {
   lastPosition = { x: bounds.x, y: bounds.y }
   const w = newWindow({
     ...widgetLayout(bounds, screen.getDisplayMatching(bounds).workArea).bounds,
-    // One open-sized window avoids native resizing during the morph; transparent space passes clicks through.
+    // The capsule and its shadow only (the notch makes its own room); the shadow's margin passes clicks through.
     type: floatingType(os, 'panel', false),
     // A frameless Mac panel can enter the menu bar only with unconstrained placement.
     enableLargerThanScreen: os === 'darwin',
@@ -73,7 +73,7 @@ function closeAfterLoad(w: BrowserWindow) {
 const broadcast = (channel: string, v: unknown) => { for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send(channel, v) }
 
 /**
- * The recording-only pill grows into its transcript and warning. Finished
+ * The recording-only pill is a quiet capsule that never grows; the notch can still open. Finished
  * meetings use a native notification. The notch stays visible while paused and while the recording finishes.
  */
 export function createWidget(d: { open(meetingId: string): void; stop(meetingId: string): void; foreground(): boolean; recordingIndicator?(): RecordingIndicator; notch?(): DisplayNotch | null; os?: string
@@ -96,7 +96,6 @@ export function createWidget(d: { open(meetingId: string): void; stop(meetingId:
   let retired: BrowserWindow | undefined
   let pill = { x: 0, y: 0, width: FIRST_W, height: FIRST_H }
   let layout: WidgetLayout | null = null
-  let dragFrame: { layout: WidgetLayout; pill: typeof pill; surface: WidgetSurface } | null = null
   let surface: WidgetSurface | null = null
   let pressed = false, ignoring = true, sentPointer: string | null = null
   let pointerTimer: NodeJS.Timeout | undefined
@@ -119,10 +118,15 @@ export function createWidget(d: { open(meetingId: string): void; stop(meetingId:
     if (!win || win.isDestroyed()) return false
     const cursor = screen.getCursorScreenPoint(), bounds = win.getBounds()
     const x = cursor.x - bounds.x, y = cursor.y - bounds.y
-    const ignore = !shown || (!pressed && (!surface || !widgetContains(surface, x, y)))
+    const over = x >= 0 && y >= 0 && x < bounds.width && y < bounds.height
+    const onSurface = !!surface && widgetContains(surface, x, y)
+    // The capsule's window is its own size, so it takes clicks unless the pointer is in its shadow: a click that
+    // lands before the next check (a pointer moved there by accessibility) still reaches the control under it.
+    // The notch's taller window passes clicks through everywhere but its painted surface.
+    const ignore = !shown || (!pressed && (layout?.notch ? !onSurface : over && !onSurface))
     if (ignore !== ignoring) { ignoring = ignore; win.setIgnoreMouseEvents(ignore, { forward: true }) }
     // Only a pointer over the window matters; a still or distant pointer sends nothing.
-    const over = x >= 0 && y >= 0 && x < bounds.width && y < bounds.height, key = over ? `${x},${y}` : ''
+    const key = over ? `${x},${y}` : ''
     if (!BACKGROUND && key !== sentPointer) { sentPointer = key; win.webContents.send('widget:pointer', over ? { x, y } : { x: -1, y: -1 }) }
     return over
   }
@@ -151,7 +155,7 @@ export function createWidget(d: { open(meetingId: string): void; stop(meetingId:
     if (next ? isDeepStrictEqual(next, layout) : !layout?.notch) return
     // Wait for a hit region from the newly painted surface before accepting clicks.
     if (!BACKGROUND) win.hide()
-    surface = null; sized = false; pressed = false; dragPosition = null; dragFrame = null; sentPointer = null
+    surface = null; sized = false; pressed = false; dragPosition = null; sentPointer = null
     if (!!layout?.notch !== !!next) win.setAlwaysOnTop(true, next ? 'status' : 'floating', next ? 1 : 0)
     place(next ?? undefined)
   }
@@ -181,7 +185,7 @@ export function createWidget(d: { open(meetingId: string): void; stop(meetingId:
   onLanguage(() => { if (win && !win.isDestroyed()) push() })
   const close = () => {
     clearTimeout(noteTimer)
-    shown = false; sized = false; dragPosition = null; dragFrame = null
+    shown = false; sized = false; dragPosition = null
     clearTimeout(pointerTimer); surface = null; pressed = false; report()
     screen.removeListener('display-added', displayChanged)
     screen.removeListener('display-removed', displayChanged)
@@ -312,38 +316,26 @@ export function createWidget(d: { open(meetingId: string): void; stop(meetingId:
     if (!Number.isFinite(x) || !Number.isFinite(y)) return
     // Keep the unclamped gesture position so small deltas can cross a display boundary.
     dragPosition = { x, y }
-    if (!layout) return
-    dragFrame ??= { layout, pill: { ...pill }, surface: surface ?? { ...layout.pill, radius: 10 } }
-    const { workArea } = screen.getDisplayNearestPoint({ x: Math.round(x + pill.width / 2), y: Math.round(y + pill.height / 2) })
-    if (dragFrame.surface.width > workArea.width || dragFrame.surface.height > workArea.height) {
-      pill = fit({ ...pill, x, y }); place(); dragFrame = null; return
-    }
-    layout = widgetDragLayout(dragFrame.layout, dragFrame.surface, x - dragFrame.pill.x, y - dragFrame.pill.y, workArea)
-    pill = { ...layout.pill, x: layout.bounds.x + layout.pill.x, y: layout.bounds.y + layout.pill.y }
-    surface = { ...dragFrame.surface, x: dragFrame.surface.x + layout.pill.x - dragFrame.layout.pill.x, y: dragFrame.surface.y + layout.pill.y - dragFrame.layout.pill.y }
-    win.setBounds(layout.bounds)
-    win.webContents.send('widget:layout', layout)
-    hitTest()
+    // The window moves with the capsule, which stays whole on the display nearest it.
+    pill = fit({ ...pill, x, y })
+    place()
   })
   ipcMain.on('widget:drag-end', (e) => {
     if (!win || win.isDestroyed() || e.sender !== win.webContents || !dragPosition) return
     lastPosition = { x: pill.x, y: pill.y }
-    dragPosition = null; dragFrame = null
-    // a surface taller than the resting pill was dragged while the card was open
-    if (layout && surface && surface.height > pill.height + 1) place(widgetRestLayout(layout, screen.getDisplayMatching(pill).workArea, surface.height))
-    else place()
+    dragPosition = null
+    place()
   })
   ipcMain.on('widget:size', (e, w: unknown, h: unknown) => {
     const side = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n) && n >= MIN_SIDE && n <= MAX_SIDE
     if (!win || win.isDestroyed() || !layout || layout.notch || e.sender !== win.webContents || !side(w) || !side(h) || pressed) return
     const next = widgetSizedPill(layout, w, h)
     if (next.width === pill.width && next.height === pill.height) return
-    // Remember the measured pill without moving the native window that contains both shapes.
-    layout = { ...layout, pill: next }
+    // The window refits around the measured pill, its right edge and top kept.
     lastSize = { width: next.width, height: next.height }
-    pill = { ...next, x: layout.bounds.x + next.x, y: layout.bounds.y + next.y }
+    pill = fit({ ...next, x: layout.bounds.x + next.x, y: layout.bounds.y + next.y })
     lastPosition = { x: pill.x, y: pill.y }
-    win.webContents.send('widget:layout', layout)
+    place()
   })
   const displayChanged = () => {
     if (!win || win.isDestroyed()) return

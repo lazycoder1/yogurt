@@ -4,7 +4,7 @@ export type WidgetRect = { x: number; y: number; width: number; height: number }
 export type WidgetSurface = WidgetRect & { radius: number; notch?: true }
 export type WidgetLayout = { bounds: WidgetRect; pill: WidgetRect; open: WidgetRect; up: boolean; notch?: WidgetRect }
 
-const CARD_WIDTH = 340, MAX_CARD_HEIGHT = 446
+const MAX_CARD_HEIGHT = 446
 export const MAX_WIDGET_SURFACE = 600
 const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n))
 
@@ -28,106 +28,36 @@ export function notchLayout(display: { id: number; bounds: WidgetRect }, notch: 
     open: { x: 0, y: 0, width, height: bounds.height } }
 }
 
-/** Keep the pill's corner fixed; turn inward at the display edges. */
+/**
+ * The recorder's window is the capsule itself plus room for its shadow, kept on the work area: nothing opens from
+ * it any more, so no transparent space around it covers other apps' windows.
+ */
+export const QUIET_MARGIN = 6
 export function widgetLayout(pill: WidgetRect, area: WidgetRect): WidgetLayout {
-  const width = Math.min(CARD_WIDTH, area.width), height = Math.min(MAX_CARD_HEIGHT, area.height)
-  const x = clamp(pill.x + pill.width - width < area.x ? pill.x : pill.x + pill.width - width, area.x, area.x + area.width - width)
-  const up = pill.y + height > area.y + area.height
-  const y = clamp(up ? pill.y + pill.height - height : pill.y, area.y, area.y + area.height - height)
-  // Keep a small transparent margin inside the display.
-  const bounds = { x: Math.max(area.x, x - 8), y: Math.max(area.y, y - 8), width: 0, height: 0 }
-  bounds.width = Math.min(area.x + area.width, x + width + 8) - bounds.x
-  bounds.height = Math.min(area.y + area.height, y + height + 8) - bounds.y
-  return { bounds, pill: { ...pill, x: pill.x - bounds.x, y: pill.y - bounds.y }, open: { x: x - bounds.x, y: y - bounds.y, width, height }, up }
-}
-
-/** The resting recorder is a narrow column: logo, level, then the screenshot button, top to bottom. */
-export const PILL_WIDTH = 42
-/** The one-row recorder: the open mic-only row, and the onboarding illustration. */
-export const PILL_ROW_HEIGHT = 42
-/** The screenshot button at the foot of the column. */
-export const PILL_SHOT_SIZE = 28
-const COLUMN_PAD = 9, COLUMN_GAP = 8
-
-/** The column's height for its stacked items (logo, meter, a mute badge…), the screenshot button included. */
-export function widgetColumnHeight(items: number[]): number {
-  const all = [...items.filter(h => h > 0), PILL_SHOT_SIZE]
-  return Math.ceil(2 * COLUMN_PAD + all.reduce((sum, h) => sum + h, 0) + COLUMN_GAP * (all.length - 1))
-}
-
-/** The column's first size, before the renderer measures it: a 24pt mark and a 16pt meter. */
-export const PILL_FIRST_HEIGHT = widgetColumnHeight([24, 16])
-
-/** Resize the pill inside the existing window, keeping the edges it shares with the card. */
-export function widgetSizedPill({ pill, open, bounds, up }: WidgetLayout, measured: number, measuredHeight = pill.height): WidgetRect {
-  const width = Math.min(Math.round(measured), bounds.width)
-  const height = Math.min(Math.round(measuredHeight), bounds.height)
-  const x = pill.x === open.x ? pill.x : pill.x + pill.width - width
-  // a card that opens upward shares the pill's bottom edge, else its top
-  const y = up ? pill.y + pill.height - height : pill.y
-  return { x: clamp(x, 0, bounds.width - width), y: clamp(y, 0, bounds.height - height), width, height }
+  const width = Math.min(pill.width, area.width), height = Math.min(pill.height, area.height)
+  const x = clamp(pill.x, area.x, area.x + area.width - width), y = clamp(pill.y, area.y, area.y + area.height - height)
+  const left = Math.max(area.x, x - QUIET_MARGIN), top = Math.max(area.y, y - QUIET_MARGIN)
+  const bounds = { x: left, y: top, width: Math.min(area.x + area.width, x + width + QUIET_MARGIN) - left, height: Math.min(area.y + area.height, y + height + QUIET_MARGIN) - top }
+  const local = { x: x - left, y: y - top, width, height }
+  return { bounds, pill: local, open: local, up: false }
 }
 
 /**
- * Whether the pointer is over the recorder for hover. The resting column's own buttons (the screenshot button)
- * don't count: the card would open over them and move them away from the pointer.
+ * The minimised recorder is a small vertical capsule of three 28pt controls, top to bottom: the voice level (a click
+ * opens the meeting), stop, and the screen freeze. No transcript, title or clock, and it never grows on hover.
  */
-export function widgetHovered(surface: WidgetSurface, x: number, y: number, buttons: WidgetRect[] = []): boolean {
-  if (!widgetContains(surface, x, y)) return false
-  return !buttons.some(b => x >= b.x && y >= b.y && x <= b.x + b.width && y <= b.y + b.height)
+export const QUIET_CONTROL = 28
+const QUIET_PAD = 4, QUIET_GAP = 2
+export const QUIET_WIDTH = QUIET_CONTROL + 2 * QUIET_PAD
+export const QUIET_HEIGHT = 3 * QUIET_CONTROL + 2 * QUIET_GAP + 2 * QUIET_PAD
+
+/** The pill at a new size, in window coordinates: its right edge and top stay put (the window then refits). */
+export function widgetSizedPill({ pill }: WidgetLayout, measured: number, measuredHeight = pill.height): WidgetRect {
+  const width = Math.round(measured), height = Math.round(measuredHeight)
+  return { x: pill.x + pill.width - width, y: pill.y, width, height }
 }
 
-/**
- * The width the pill last fitted its row to. The clock's digits are all one width, but the row can still change
- * without the clock gaining a character: a font that arrives late, another display scale, a wider badge. The first
- * report from a watcher, and any repeat of the same width, asks for nothing, so fitting can never loop.
- */
-export class WidgetRow {
-  width = 0
-  fitted(width: number) { this.width = width }
-  moved(width: number) { return this.width > 0 && width > 0 && Math.abs(width - this.width) >= 0.01 }
-}
-
-/** Keep the dragged surface under the pointer and enough native space for the card to reopen. */
-export function widgetDragLayout(frame: WidgetLayout, surface: WidgetRect, dx: number, dy: number, area: WidgetRect): WidgetLayout {
-  const x = clamp(frame.bounds.x + Math.round(dx), area.x - surface.x, area.x + area.width - surface.x - surface.width)
-  const y = clamp(frame.bounds.y + Math.round(dy), area.y - surface.y, area.y + area.height - surface.y - surface.height)
-  const width = Math.min(area.width, Math.max(CARD_WIDTH, Math.ceil(x + frame.bounds.width) - Math.floor(x)))
-  const height = Math.min(area.height, Math.max(MAX_CARD_HEIGHT, Math.ceil(y + frame.bounds.height) - Math.floor(y)))
-  const bounds = {
-    x: clamp(Math.floor(x), area.x, area.x + area.width - width),
-    y: clamp(Math.floor(y), area.y, area.y + area.height - height), width, height,
-  }
-  const local = (r: WidgetRect) => ({ ...r, x: r.x - bounds.x, y: r.y - bounds.y })
-  return {
-    bounds, up: frame.up,
-    pill: local({ ...frame.pill, x: x + frame.pill.x, y: y + frame.pill.y }),
-    open: local({ ...frame.open, x: x + frame.open.x, y: y + frame.open.y }),
-  }
-}
-
-/** Restore room for the normal card without moving the frozen surface on release. */
-export function widgetRestLayout(frame: WidgetLayout, area: WidgetRect, height: number): WidgetLayout {
-  const width = Math.min(CARD_WIDTH, area.width), fullHeight = Math.min(MAX_CARD_HEIGHT, area.height)
-  height = Math.min(height, fullHeight)
-  const x = clamp(frame.bounds.x + frame.open.x, area.x, area.x + area.width - width)
-  const y = clamp(frame.bounds.y + frame.open.y + (frame.up ? frame.open.height - height : 0), area.y, area.y + area.height - height)
-  const openY = y - (frame.up ? fullHeight - height : 0)
-  const fullY = clamp(openY, area.y, area.y + area.height - fullHeight)
-  const left = Math.max(area.x, Math.floor(Math.min(frame.bounds.x, x - 8)))
-  const top = Math.max(area.y, Math.floor(Math.min(frame.bounds.y, fullY - 8)))
-  const bounds = {
-    x: left, y: top,
-    width: Math.min(area.x + area.width, Math.ceil(Math.max(frame.bounds.x + frame.bounds.width, x + width + 8))) - left,
-    height: Math.min(area.y + area.height, Math.ceil(Math.max(frame.bounds.y + frame.bounds.height, fullY + fullHeight + 8))) - top,
-  }
-  return {
-    bounds, up: frame.up,
-    pill: { ...frame.pill, x: frame.bounds.x + frame.pill.x - left, y: frame.bounds.y + frame.pill.y - top },
-    open: { x: x - left, y: openY - top, width, height: fullHeight },
-  }
-}
-
+/** Where the notch's card takes its room in the window. */
 export function widgetExpanded(layout: WidgetLayout, warning: boolean): WidgetRect {
   const width = Math.min(layout.open.width, layout.bounds.width)
   const height = Math.min(warning ? MAX_CARD_HEIGHT : 390, layout.open.height, layout.bounds.height)

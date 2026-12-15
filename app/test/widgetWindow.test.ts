@@ -1,10 +1,10 @@
 import { EventEmitter } from 'node:events'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { RecordingIndicator } from '../src/shared/types'
-import { PILL_FIRST_HEIGHT, type DisplayNotch, type WidgetLayout } from '../src/shared/widgetMorph'
+import { QUIET_HEIGHT, QUIET_MARGIN, QUIET_WIDTH, type DisplayNotch, type WidgetLayout } from '../src/shared/widgetMorph'
 
 /** the resting pill is a narrow column: 42pt wide, its height measured by the renderer */
-const PILL = { width: 42, height: PILL_FIRST_HEIGHT }
+const PILL = { width: QUIET_WIDTH, height: QUIET_HEIGHT }
 
 type Display = Pick<Electron.Display, 'id' | 'bounds' | 'workArea'>
 
@@ -108,10 +108,13 @@ describe('floating recorder placement', () => {
   it('uses one transparent, non-activating window with clicks initially passing through', () => {
     expect(state.windows).toHaveLength(1)
     expect(win.options).toMatchObject({ type: 'panel', transparent: true, frame: false, acceptFirstMouse: true, hasShadow: false, roundedCorners: false, focusable: false })
-    expect(win.options.width).toBeGreaterThanOrEqual(340)
-    expect(win.options.height).toBeGreaterThanOrEqual(446)
     expect(win.setIgnoreMouseEvents).toHaveBeenCalledWith(true, { forward: true })
     expect(widget.snapshot().bounds).toMatchObject(PILL)
+  })
+  it('is only the capsule and its shadow, so no transparent window covers other apps', () => {
+    const pill = widget.snapshot().bounds!
+    expect(win.options).toMatchObject({ x: pill.x - QUIET_MARGIN, y: pill.y - QUIET_MARGIN, width: QUIET_WIDTH + 2 * QUIET_MARGIN, height: QUIET_HEIGHT + 2 * QUIET_MARGIN })
+    expect(win.getBounds()).toEqual({ x: pill.x - 6, y: pill.y - 6, width: 48, height: 108 })
   })
   it('rests against the right edge of the work area, a little above the middle, until dragged', () => {
     const area = state.displays[0].workArea, b = widget.snapshot().bounds!
@@ -177,102 +180,61 @@ describe('floating recorder placement', () => {
     const chosen = widget.snapshot().bounds!
     expect(chosen).toEqual({ ...before, x: before.x - 100, y: before.y + 10 })
     expect(win.getBounds()).toEqual({ ...frame, x: frame.x - 100, y: frame.y + 10 })
-    // a mute badge makes the column taller; its top edge, shared with the card, stays put
-    send('widget:size', 42, 143)
+    // a taller pill keeps its top edge, and the window grows around it
+    send('widget:size', QUIET_WIDTH, 143)
     expect(widget.snapshot().bounds).toEqual({ ...chosen, height: 143 })
+    expect(win.getBounds()).toEqual({ ...frame, x: frame.x - 100, y: frame.y + 10, height: 143 + 12 })
     const resized = widget.snapshot().bounds
     state.stop!({ id: 'meeting' })
     state.start!({ id: 'next', title: 'Next meeting', startedAt: 1 })
     expect(widget.snapshot().bounds).toEqual(resized)
   })
-  it.each([PILL_FIRST_HEIGHT, 180, 390, 446])('drags a %spt surface to every work area edge without moving it on release', async height => {
+  it('drags the capsule to every work area edge, its window moving with it, without moving it on release', async () => {
     const { widgetLayout } = await import('../src/shared/widgetMorph')
     const area = state.displays[0].workArea
     area.y = 24; area.height = 776
     state.displayEvents.get('display-metrics-changed')!()
     const before = widget.snapshot().bounds!, layout = widgetLayout(before, area)
-    const surface = { ...(height === PILL_FIRST_HEIGHT ? layout.pill : layout.open), height, radius: 16 }
-    send('widget:surface', surface)
+    send('widget:surface', { ...layout.pill, radius: QUIET_WIDTH / 2 })
     send('widget:pressed', true)
     const frame = win.getBounds()
     send('widget:drag', -100, 10)
     expect(win.getBounds()).toEqual({ ...frame, x: frame.x - 100, y: frame.y + 10 })
     expect(widget.snapshot().bounds).toEqual({ ...before, x: before.x - 100, y: before.y + 10 })
     let previous = { x: before.x - 100, y: before.y + 10 }
-    const offset = { x: surface.x - layout.pill.x, y: surface.y - layout.pill.y }
     try {
-      for (const target of [
-        { x: 500, y: 24 }, { x: 0, y: 24 }, { x: 0, y: 800 - height },
-        { x: 1200 - surface.width, y: 800 - height }, { x: 1200 - surface.width, y: 24 },
-      ]) {
-        const anchor = { x: target.x - offset.x, y: target.y - offset.y }
-        send('widget:drag', anchor.x - previous.x, anchor.y - previous.y)
+      for (const target of [{ x: 500, y: 24 }, { x: 0, y: 24 }, { x: 0, y: 800 - QUIET_HEIGHT }, { x: 1200 - QUIET_WIDTH, y: 800 - QUIET_HEIGHT }, { x: 1200 - QUIET_WIDTH, y: 24 }]) {
+        send('widget:drag', target.x - previous.x, target.y - previous.y)
         const next = win.webContents.send.mock.calls.filter(([channel]: [string]) => channel === 'widget:layout').at(-1)[1]
-        const visible = { ...surface, x: surface.x + next.pill.x - layout.pill.x, y: surface.y + next.pill.y - layout.pill.y }
-        expect(next.bounds.x + visible.x).toBe(target.x)
-        expect(next.bounds.y + visible.y).toBe(target.y)
-        expect(win.getBounds().x).toBeGreaterThanOrEqual(0)
-        expect(win.getBounds().y).toBeGreaterThanOrEqual(24)
-        expect(win.getBounds().x + win.getBounds().width).toBeLessThanOrEqual(1200)
-        expect(win.getBounds().y + win.getBounds().height).toBeLessThanOrEqual(800)
-        send('widget:surface', visible)
-        previous = anchor
+        expect({ x: next.bounds.x + next.pill.x, y: next.bounds.y + next.pill.y }).toEqual(target)
+        expect(win.getBounds()).toEqual(widgetLayout({ ...before, ...target }, area).bounds)
+        expect(win.getBounds().width).toBeLessThanOrEqual(48)
+        expect(win.getBounds().height).toBeLessThanOrEqual(108)
+        previous = target
       }
       const dropped = win.getBounds()
       send('widget:drag-end'); send('widget:pressed', false)
       expect(widget.snapshot().bounds).toEqual({ ...before, ...previous })
-      if (height > PILL_FIRST_HEIGHT) {
-        send('widget:size', 42, 134)
-        expect(win.getBounds()).toEqual(dropped)
-        expect(widget.snapshot().bounds).toEqual({ ...before, ...previous, height: 134 })
-      }
-      else expect(win.getBounds()).toEqual(widgetLayout({ ...before, ...previous }, area).bounds)
+      expect(win.getBounds()).toEqual(dropped)
       expect(state.windows).toHaveLength(1)
     } finally { area.y = 0; area.height = 800 }
   })
-  it('defers column sizing while pressed and keeps the top and right edges fixed afterward', () => {
+  it('defers pill sizing while pressed and keeps the top and right edges fixed afterward', () => {
     const before = widget.snapshot().bounds!
-    send('widget:pressed', true); send('widget:size', 42, 134)
+    send('widget:pressed', true); send('widget:size', QUIET_WIDTH, 134)
     expect(widget.snapshot().bounds).toEqual(before)
-    send('widget:pressed', false); send('widget:size', 42, 134)
+    send('widget:pressed', false); send('widget:size', QUIET_WIDTH, 134)
     expect(widget.snapshot().bounds).toEqual({ ...before, height: 134 })
     send('widget:size', 60, 134)
     expect(widget.snapshot().bounds).toEqual({ ...before, x: before.x + before.width - 60, width: 60, height: 134 })
   })
-  it('accepts the new compact width even when the last reported surface was expanded', () => {
-    const native = win.getBounds(), initial = widget.snapshot().bounds!
-    const right = initial.x + initial.width
-    send('widget:surface', { x: 8, y: 8, width: 340, height: 390, radius: 16 })
-    for (const height of [PILL_FIRST_HEIGHT, 135, PILL_FIRST_HEIGHT]) {
-      send('widget:size', 42, height)
-      expect(widget.snapshot().bounds).toEqual({ ...initial, height, x: right - 42 })
-      expect(win.getBounds()).toEqual(native)
+  it('refits its window around the size the capsule reports', () => {
+    const initial = widget.snapshot().bounds!, right = initial.x + initial.width
+    for (const height of [135, QUIET_HEIGHT]) {
+      send('widget:size', QUIET_WIDTH, height)
+      expect(widget.snapshot().bounds).toEqual({ ...initial, height, x: right - QUIET_WIDTH })
+      expect(win.getBounds()).toEqual({ x: initial.x - 6, y: initial.y - 6, width: 48, height: height + 12 })
     }
-  })
-  it('restores the normal card after dragging during opening, dropping, closing and reopening', async () => {
-    const { widgetLayout, widgetExpanded, WidgetIntent } = await import('../src/shared/widgetMorph')
-    const intent = new WidgetIntent()
-    intent.enter(0); expect(intent.tick(220)).toBe(true); intent.press()
-    const frame = widgetLayout(widget.snapshot().bounds!, state.displays[0].workArea)
-    const partial = { ...frame.open, x: frame.open.x + 100, width: 240, height: 180, radius: 16 }
-    send('widget:surface', partial); send('widget:pressed', true)
-    send('widget:drag', -frame.bounds.x - partial.x, -frame.bounds.y - partial.y)
-    const latest = () => win.webContents.send.mock.calls.filter(([channel]: [string]) => channel === 'widget:layout').at(-1)[1]
-    expect(widgetExpanded(latest(), false)).toMatchObject({ width: 340, height: 390 })
-    send('widget:drag-end'); send('widget:pressed', false)
-    intent.release(300, true)
-    expect(intent.open).toBe(true)
-    expect(widgetExpanded(latest(), false)).toMatchObject({ width: 340, height: 390 })
-    // Finish closing, with an unchanged row width, then use the same target on reopen.
-    intent.leave(1000); expect(intent.tick(1480)).toBe(false)
-    send('widget:surface', { ...latest().pill, radius: 10 })
-    send('widget:size', frame.pill.width, frame.pill.height)
-    intent.enter(1500); expect(intent.tick(1720)).toBe(true)
-    expect(widgetExpanded(latest(), false)).toMatchObject({ width: 340, height: 390 })
-    expect(latest().open.width).toBe(340)
-    expect(Math.min(390, latest().open.height)).toBe(390)
-    expect(latest().bounds.width).toBeGreaterThanOrEqual(340)
-    expect(latest().bounds.height).toBeGreaterThanOrEqual(390)
   })
   it('crosses to a negative-coordinate display with successive small deltas', () => {
     const before = widget.snapshot().bounds!
@@ -285,8 +247,8 @@ describe('floating recorder placement', () => {
   it('turns inward at both screen edges without changing the pill anchor', () => {
     send('widget:drag', 9999, 9999); send('widget:drag-end')
     expect(widget.snapshot().bounds).toEqual({ x: 1200 - PILL.width, y: 800 - PILL.height, ...PILL })
-    expect(win.getBounds().x + win.getBounds().width).toBe(1200)
-    expect(win.getBounds().y + win.getBounds().height).toBe(800)
+    // its shadow is trimmed at the screen edge, never the capsule
+    expect(win.getBounds()).toEqual({ x: 1200 - PILL.width - 6, y: 800 - PILL.height - 6, width: PILL.width + 6, height: PILL.height + 6 })
     send('widget:drag', -9999, -9999); send('widget:drag-end')
     expect(widget.snapshot().bounds).toEqual({ x: -1000, y: -200, ...PILL })
     expect(win.getBounds()).toMatchObject({ x: -1000, y: -200 })
@@ -298,44 +260,54 @@ describe('floating recorder placement', () => {
       area.height = 300
       state.displayEvents.get('display-metrics-changed')!()
       expect(widget.snapshot().bounds!.y).toBe(300 - PILL.height)
-      expect(win.getBounds()).toMatchObject({ y: 0, height: 300 })
+      expect(win.getBounds()).toEqual({ x: 1200 - PILL.width - 6, y: 300 - PILL.height - 6, width: PILL.width + 6, height: PILL.height + 6 })
       state.stop!({ id: 'meeting' })
       expect(state.displayEvents.size).toBe(0)
     } finally { area.height = height }
   })
   it('rejects malformed sizing, hit regions and foreign senders', () => {
-    const before = widget.snapshot().bounds
+    const before = widget.snapshot().bounds, ignores = win.setIgnoreMouseEvents.mock.calls.length
     for (const pair of [[NaN, 1], [1, Infinity], ['2', 3], [1, undefined]]) send('widget:drag', ...pair)
-    for (const pair of [[NaN, 42], [601, 42], [0, 0], [118, 400], [42, 20], [42, '102']]) send('widget:size', ...pair)
+    for (const pair of [[NaN, 42], [601, 42], [0, 0], [118, 400], [42, 20], [42, '102'], [30, 96]]) send('widget:size', ...pair)
     state.handlers.get('widget:drag')!({ sender: {} }, 20, 20)
     for (const shape of [null, {}, { x: 0, y: 0, width: 340, height: 400, radius: NaN }]) send('widget:surface', shape)
     expect(widget.snapshot().bounds).toEqual(before)
-    expect(win.setIgnoreMouseEvents).toHaveBeenCalledTimes(1)
+    expect(win.setIgnoreMouseEvents.mock.calls.length).toBe(ignores)
   })
-  it('passes clicks outside the actual rounded surface and keeps pointer capture during a drag', () => {
-    const b = win.getBounds(), surface = { x: 20, y: 20, width: 118, height: 42, radius: 10 }
-    state.cursor = { x: b.x + 30, y: b.y + 35 }
+  it('passes clicks only in the shadow and the capsule\'s corners, and keeps pointer capture during a drag', () => {
+    const b = win.getBounds(), surface = { x: 6, y: 6, width: QUIET_WIDTH, height: QUIET_HEIGHT, radius: QUIET_WIDTH / 2 }
+    state.cursor = { x: b.x + 24, y: b.y + 50 }
     send('widget:surface', surface)
     expect(win.setIgnoreMouseEvents).toHaveBeenLastCalledWith(false, { forward: true })
-    state.cursor = { x: b.x + 20, y: b.y + 20 }
-    vi.advanceTimersByTime(16)
-    expect(win.setIgnoreMouseEvents).toHaveBeenLastCalledWith(true, { forward: true })
+    for (const [x, y, ignored] of [[1, 50, true], [24, 1, true], [7, 7, true], [24, 12, false], [24, 98, false], [47, 107, true]] as const) {
+      state.cursor = { x: b.x + x, y: b.y + y }
+      vi.advanceTimersByTime(16)
+      expect(win.setIgnoreMouseEvents).toHaveBeenLastCalledWith(ignored, { forward: true })
+    }
     send('widget:pressed', true)
     expect(win.setIgnoreMouseEvents).toHaveBeenLastCalledWith(false, { forward: true })
     send('widget:pressed', false)
     expect(win.setIgnoreMouseEvents).toHaveBeenLastCalledWith(true, { forward: true })
-    state.cursor = { x: b.x + 30, y: b.y + 35 }
-    vi.advanceTimersByTime(16)
+  })
+  it('takes a click that lands on a control before any pointer check (the pointer is elsewhere until then)', () => {
+    const b = win.getBounds()
+    state.cursor = { x: b.x - 400, y: b.y - 400 }
+    send('widget:surface', { x: 6, y: 6, width: QUIET_WIDTH, height: QUIET_HEIGHT, radius: QUIET_WIDTH / 2 })
+    vi.advanceTimersByTime(1000)
+    // nothing behind the window is covered by it, so it need not pass clicks through while the pointer is away
     expect(win.setIgnoreMouseEvents).toHaveBeenLastCalledWith(false, { forward: true })
   })
   it('checks the pointer at frame rate only over the window, slowly elsewhere, and not at all while hidden', () => {
-    const b = win.getBounds(), surface = { x: 20, y: 20, width: 118, height: 42, radius: 10 }
+    const b = win.getBounds(), surface = { x: 6, y: 6, width: QUIET_WIDTH, height: QUIET_HEIGHT, radius: QUIET_WIDTH / 2 }
     state.cursor = { x: b.x - 400, y: b.y - 400 }
     send('widget:surface', surface)
-    state.cursor = { x: b.x + 30, y: b.y + 35 }
+    state.cursor = { x: b.x + 1, y: b.y + 50 }
     vi.advanceTimersByTime(16)
-    expect(win.setIgnoreMouseEvents).toHaveBeenLastCalledWith(true, { forward: true })
+    expect(win.setIgnoreMouseEvents).toHaveBeenLastCalledWith(false, { forward: true })
     vi.advanceTimersByTime(250)
+    expect(win.setIgnoreMouseEvents).toHaveBeenLastCalledWith(true, { forward: true })
+    state.cursor = { x: b.x + 24, y: b.y + 50 }
+    vi.advanceTimersByTime(16)
     expect(win.setIgnoreMouseEvents).toHaveBeenLastCalledWith(false, { forward: true })
     state.recording!({ t: 'paused', meetingId: 'meeting', paused: true, at: 100 })
     expect(win.setIgnoreMouseEvents).toHaveBeenLastCalledWith(true, { forward: true })

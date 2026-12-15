@@ -1,5 +1,48 @@
 # Teardown on TestFlight (Mac App Store build)
 
+## Build eight (2026-12-14): the finished capsule
+
+- Signed `.pkg`: `app/dist-mas/Teardown-mas-arm64.pkg` (build 202612128). `altool --validate-app`: **VERIFY SUCCEEDED
+  with no errors**. Not uploaded. Build seven was never uploaded and is kept
+  as `Teardown-mas-arm64-build202612127.pkg`.
+- The capsule's window is 48×108pt: a 36×96 capsule with a 6pt shadow margin. The voice level is horizontal lines
+  stacked vertically, and the old pill and hover card are gone.
+- Checked in the sandboxed test copy (fake mode, so nothing asks for permission), with the main window minimised:
+  - macOS reports the capsule window as 48×108. Its three 28pt controls are at 10,10, 10,40 and 10,70.
+  - Freeze opened the markup screen, and Escape closed it with the capsule still there. Stop ended the recording and
+    closed the capsule. Neither brought the main window back.
+- Not checked in the app: a click in the shadow margin reaching the window behind. Click-through follows the real
+  pointer, which needs full-screen control, and a real click there would land in someone else's window. The unit
+  test "passes clicks only in the shadow and the capsule's corners" (test/widgetWindow.test.ts) covers it.
+
+## Build seven (2026-12-14): the minimised recorder is a three-control capsule
+
+- Signed `.pkg`: `app/dist-mas/Teardown-mas-arm64-build202612127.pkg` (build 202612127). `altool --validate-app`: **VERIFY SUCCEEDED
+  with no errors**. Not uploaded. Build six is kept as `Teardown-mas-arm64-build202612126.pkg`.
+- Has the widget session's capsule (voice level, Stop, screen freeze; no hover card or transcript), the call-audio fix
+  from build six, and both theme fonts.
+- Checked in the sandboxed test copy (`com.lazybuilds.teardown.sandboxtest`), run with `YOGURT_FAKE=1` so the
+  microphone, call audio and screen are stand-ins and nothing asks for permission:
+  - Recording, then Window → Minimize: the capsule shows at the screen edge with "Recording Meeting. Open Meeting",
+    "Stop recording" and "Freeze the screen to mark it up (⌥⇧3)". There is no transcript preview.
+  - A real click on freeze opened the markup screen with Cancel and Save to transcript. The main window stayed down.
+    Escape closed it and the capsule stayed.
+  - A real click on Stop ended the recording (`done`) and closed the capsule. The main window stayed down.
+- Not checked: the real microphone, call audio or screen capture under the capsule. Those need the permissions, which
+  only a person can allow.
+
+## Build six (2026-12-13): call audio decided from what the tap delivers
+
+- Signed `.pkg`: `app/dist-mas/Teardown-mas-arm64-build202612126.pkg` (build 202612126). `altool --validate-app`: **VERIFY SUCCEEDED
+  with no errors**. Not uploaded. Build five is kept as `Teardown-mas-arm64-build202612125.pkg`.
+- Fixed: "can't hear the call audio" showed at every recording start in the store build (builds 123 to 125). With no
+  private TCC, the status was only ever asked or unknown, and recording start warned on anything but granted.
+- Sandboxed probe (2026-12-13): in every case the tap, the device and the IO proc start with noErr and buffers arrive.
+  Allowed with sound gives real samples. Allowed with nothing playing, not asked yet, and denied all give exact zeros.
+- So now (`src/main/storeCallAudio.ts`): the first non-zero sample on a recording's call side sets `audioHeard`, which
+  makes it granted. Before that it reads as asked or unknown and never warns. Only a tap that fails to start warns.
+  The auto-start before a call no longer needs granted in the store build.
+
 ## Build five (2026-12-12): build four plus the bundled theme fonts
 
 - Signed `.pkg`: `app/dist-mas/Teardown-mas-arm64.pkg` (build 202612125). `altool --validate-app`: **VERIFY SUCCEEDED
